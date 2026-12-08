@@ -1,0 +1,96 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "cosettese/argv-drift"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn capture(Array[Case], (ArrayView[String], ArrayView[String]) -> Observation raise) -> Snapshot raise
+
+pub fn cases_from_json(StringView) -> Array[Case] raise AuditError
+
+pub fn compare(Snapshot, Snapshot) -> Report raise AuditError
+
+// Errors
+#derive(@debug.Debug)
+pub(all) suberror AuditError {
+  Invalid(at~ : String, reason~ : String)
+}
+pub impl Show for AuditError
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct Binding {
+  name : String
+  value : BindingValue
+  source : Source?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum BindingValue {
+  Undeclared
+  Text(String?)
+  Integer(Int32?)
+  Flag(Bool)
+  Positionals(Array[String])
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Case {
+  id : String
+  argv : Array[String]
+  fields : Array[String]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ChangeKind {
+  OutcomeChanged
+  RejectionChanged
+  RouteChanged
+  BindingChanged
+}
+
+#derive(@debug.Debug)
+pub struct Finding {
+  case_id : String
+  argv : Array[String]
+  kind : ChangeKind
+  field : String?
+  before : @json.Json
+  after : @json.Json
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Observation {
+  Parsed(route~ : Array[String], bindings~ : Array[Binding])
+  Rejected(code~ : String, message~ : String)
+  Help
+  Version
+}
+
+pub struct Report {
+  checked_cases : Int32
+  findings : Array[Finding]
+}
+pub fn Report::compatible(Self) -> Bool
+pub fn Report::to_json(Self) -> @json.Json
+
+pub struct Snapshot {
+  // private fields
+}
+pub fn Snapshot::from_json(StringView) -> Self raise AuditError
+pub fn Snapshot::to_json(Self) -> @json.Json
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Source {
+  Argv
+  Default
+  Environment
+  Override
+}
+
+// Type aliases
+
+// Traits

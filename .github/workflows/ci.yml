@@ -1,0 +1,37 @@
+name: Verify
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+      - uses: ilammy/msvc-dev-cmd@a102174a2b586eec2ea151a69e6fd14404a8ce7c # v1.13.0
+        if: runner.os == 'Windows'
+      - uses: hustcer/setup-moonbit@bdc8c076af1f4c5012a6ac3451a2009ec75bf921 # v1.22
+      - run: moon version --all
+      - run: moon update
+      - run: moon fmt --check
+      - run: moon fmt --check scripts/verify-demo.mbtx
+      - run: moon check --target all --deny-warn
+      - run: moon info --target wasm
+      - run: git diff --exit-code -- pkg.generated.mbti cmder/pkg.generated.mbti cmd/argv-drift/pkg.generated.mbti examples/migrations/pkg.generated.mbti
+      - run: moon test --target wasm --deny-warn
+      - run: moon test --target wasm-gc --deny-warn
+      - run: moon test --target js --deny-warn
+      - run: moon test --target native --deny-warn
+      - run: moon run --deny-warn scripts/verify-demo.mbtx wasm
+      - run: moon run --deny-warn scripts/verify-demo.mbtx native

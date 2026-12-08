@@ -1,0 +1,24 @@
+{
+  "cases": [
+    {
+      "id": "release/preview-pending-migrations",
+      "argv": ["db", "migrate", "up", "--dry-run"],
+      "fields": ["dry-run"]
+    },
+    {
+      "id": "operations/rollback-one-migration",
+      "argv": ["db", "migrate", "down"],
+      "fields": ["steps"]
+    },
+    {
+      "id": "ci/apply-five-migrations",
+      "argv": ["db", "migrate", "up", "-s", "5"],
+      "fields": ["steps", "max-attempts"]
+    },
+    {
+      "id": "operations/explicit-single-rollback",
+      "argv": ["db", "migrate", "down", "--steps", "1"],
+      "fields": ["steps"]
+    }
+  ]
+}

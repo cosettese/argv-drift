@@ -1,0 +1,8 @@
+import {
+  "moonbitlang/core/json",
+  "moonbitlang/core/string",
+}
+
+import {
+  "cosettese/argv-drift" @argv_drift,
+} for "test"

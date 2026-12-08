@@ -1,0 +1,123 @@
+----
+import {
+  "moonbitlang/async@0.22.10/fs",
+  "moonbitlang/async@0.22.10/shell",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+async fn run(
+  target : String,
+  executable : String,
+  args : Array[String],
+  expected : Int32,
+) -> @shell.Output {
+  let result = @shell.Cmd(
+    "moon",
+    ["run", "--deny-warn", "--target", target, executable, "--", ..args],
+  ).output(timeout_ms=120000)
+  assert_eq(result.exit_code(), expected, msg=result.stdout() + result.stderr())
+  result
+}
+
+///|
+async fn snapshot(target : String, profile : String, path : String) -> Unit {
+  let result = run(
+    target,
+    "examples/migrations",
+    [profile, "examples/migrations/cases.json"],
+    0,
+  )
+  @fs.write_file(path, result.stdout())
+}
+
+///|
+async fn verify(target : String, dir : String) -> Unit {
+  let base = dir + "/baseline.json"
+  let other = dir + "/candidate.json"
+  snapshot(target, "baseline", base)
+  snapshot(target, "compatible", other)
+  let pass = run(target, "cmd/argv-drift", ["check", base, other], 0)
+  guard @json.parse(pass.stdout())
+    is {
+      "compatible": True,
+      "checked_cases": Number(4.0, ..),
+      "findings": Array([]),
+      ..
+    } else {
+    fail("expected the same four calls to remain compatible")
+  }
+  snapshot(target, "regressed", other)
+  let block = run(target, "cmd/argv-drift", ["check", base, other], 1)
+  guard @json.parse(block.stdout())
+    is { "compatible": False, "findings": Array(findings), .. } &&
+    findings.length() == 4 else {
+    fail("expected four changes across three regressed calls")
+  }
+  assert_true(
+    findings
+    .iter()
+    .any(finding => {
+      finding
+      is {
+        "case_id": String("release/preview-pending-migrations"),
+        "kind": String("outcome_changed"),
+        ..
+      }
+    }),
+  )
+  assert_true(
+    findings
+    .iter()
+    .any(finding => {
+      finding
+      is {
+        "case_id": String("operations/rollback-one-migration"),
+        "kind": String("binding_changed"),
+        "before": Object(before),
+        "after": Object(after),
+        ..
+      } &&
+      before.get("value") is Some(Number(1.0, ..)) &&
+      after.get("value") is Some(Number(2.0, ..))
+    }),
+  )
+  assert_true(
+    findings
+    .iter()
+    .any(finding => {
+      finding
+      is {
+        "case_id": String("ci/apply-five-migrations"),
+        "field": String("max-attempts"),
+        "after": Object(after),
+        ..
+      } &&
+      after.get("value") is Some(Number(5.0, ..))
+    }),
+  )
+  @fs.write_file(other, "{")
+  let invalid = run(target, "cmd/argv-drift", ["check", base, other], 2)
+  assert_true(invalid.stdout().is_empty())
+  assert_true(invalid.stderr().contains("candidate.json"))
+  snapshot(target, "compatible", other)
+  ignore(run(target, "cmd/argv-drift", ["check", base, other], 0))
+  println("Verified CLI exit codes 0, 1 and 2 and recovery on \{target}.")
+}
+
+///|
+async fn main {
+  let args = @env.args()
+  guard args[1:] is ["wasm" | "native" as target] else {
+    fail("Usage: moon run scripts/verify-demo.mbtx <wasm|native>")
+  }
+  let dir = @fs.tmpdir(prefix="argv-drift-demo")
+  defer {
+    @fs.remove(dir + "/baseline.json", allow_missing=true)
+    @fs.remove(dir + "/candidate.json", allow_missing=true)
+    @fs.rmdir(dir)
+  }
+  verify(target, dir)
+}

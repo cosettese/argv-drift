@@ -1,0 +1,20 @@
+import {
+  "cosettese/argv-drift" @drift,
+  "cosettese/argv-drift/cmder" @capture,
+  "hustcer/cmder" @cli,
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/env",
+}
+
+pkgtype(kind: "executable")
+
+supported_targets = "+wasm+native"
+
+options(
+  "allow-experimental-packages": [
+    "moonbitlang/core/async/fs",
+    "moonbitlang/core/async/stdio",
+  ],
+)

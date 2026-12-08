@@ -1,0 +1,60 @@
+///|
+fn migration_cli(profile : String) -> @cli.CliApp raise @cli.CliError {
+  let regress = profile == "regressed"
+  let up_options = if regress {
+    [@cli.int("steps"), @cli.int("max-attempts", short='s')]
+  } else {
+    [@cli.bool("dry-run"), @cli.int("steps", short='s')]
+  }
+  @cli.cli(name="myapp", commands=[
+    @cli.command(name="db", subcommands=[
+      @cli.command(name="migrate", subcommands=[
+        @cli.command(
+          name="up",
+          description=if profile == "compatible" {
+            "Apply migrations"
+          } else {
+            "Apply pending migrations"
+          },
+          options=up_options,
+          run=_ => fail("capture must never execute a migration"),
+        ),
+        @cli.command(
+          name="down",
+          options=[
+            @cli.int("steps", short='s', default=if regress { 2 } else { 1 }),
+          ],
+          run=_ => fail("capture must never execute a migration"),
+        ),
+      ]),
+    ]),
+  ])
+}
+
+///|
+async fn main {
+  let argv = @env.args()
+  match argv[1:] {
+    ["baseline" | "compatible" | "regressed" as profile, path] =>
+      try {
+        let bytes = @fs.read_binary(path)
+        let text = @utf8.decode(bytes[:], ignore_bom=true)
+        let snapshot = @capture.capture(
+          migration_cli(profile),
+          @drift.cases_from_json(text),
+        )
+        println(snapshot.to_json().stringify(indent=2))
+      } catch {
+        error => {
+          @stdio.stderr.text.write("migration demo: \{error}\n")
+          @env.exit(2)
+        }
+      }
+    _ => {
+      @stdio.stderr.text.write(
+        "Usage: <baseline|compatible|regressed> <cases.json>\n",
+      )
+      @env.exit(2)
+    }
+  }
+}

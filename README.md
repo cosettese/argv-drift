@@ -1,0 +1,100 @@
+# argv-drift
+
+argv-drift checks whether the same downstream command still means the same
+thing after a CLI upgrade. It records the selected command, the values and
+sources of observed parameters, and the parser's disposition. A release gate
+compares those records and identifies the exact scripted call that changed.
+
+Use it for command-line tools called by build pipelines, runbooks, and scheduled
+jobs. A renamed flag can reject an old call. A reused short option can be more
+subtle because the old call still parses while writing to a different parameter.
+
+## Run the database migration example
+
+Use MoonBit's stable channel toolchain (MoonBit 1.0 compiler release candidate).
+Run from the repository root:
+
+```sh
+moon run --deny-warn scripts/verify-demo.mbtx wasm
+```
+
+The script invokes the real cmder parser for four published-example-derived
+commands. It captures an old release, a documentation-only change, and a release
+with three independent regressions. The latter drops `--dry-run`, reuses `-s`
+for `max-attempts`, and increases the implicit rollback count from one to two.
+An explicit one-step rollback still passes. The example requires no database
+and does not dispatch command handlers.
+
+To see the candidate report directly, in a POSIX shell or PowerShell 7.4+:
+
+```sh
+moon run --target wasm examples/migrations -- baseline examples/migrations/cases.json > baseline.json
+moon run --target wasm examples/migrations -- regressed examples/migrations/cases.json > candidate.json
+moon run --target wasm cmd/argv-drift -- check baseline.json candidate.json
+```
+
+There are four findings across three cases. A reused short option changes two
+bindings. The check prints a JSON report to stdout and exits `0` for matching
+evidence, `1` for a difference, or `2` for invalid or incomparable evidence.
+Errors are written to stderr.
+
+## Add a release check to your CLI
+
+1. Create a case suite from commands your consumers already run. Use the same
+   suite for both releases. An `argv` array excludes the executable name and
+   retains each argument as one string. `fields` contains the parser's canonical
+   parameter names. List both fields if a spelling might be reassigned.
+2. In a small capture entry point in your own module, pass the actual
+   `@cmder.CliApp` and the case suite to the adapter. Run that entry point on
+   each release and save the two snapshots.
+3. Run `argv-drift check baseline.json candidate.json` as a required CI step.
+   Treat stdout as an artifact and use the process status as the gate decision.
+
+```json
+{
+  "cases": [
+    {
+      "id": "release/rollback-one-migration",
+      "argv": ["db", "migrate", "down"],
+      "fields": ["steps"]
+    }
+  ]
+}
+```
+
+In the capture package, import `cosettese/argv-drift` as `@drift` and
+`cosettese/argv-drift/cmder` as `@capture`.
+
+```moonbit
+let cases = @drift.cases_from_json(case_file_contents)
+let snapshot = @capture.capture(app, cases)
+println(snapshot.to_json().stringify(indent=2))
+```
+
+For another parser, `@drift.capture(cases, evaluate)` accepts an adapter that
+returns a structured `Observation`. `Snapshot::from_json` validates previously
+captured evidence. `compare` returns a structured `Report` for embedding and
+`Report::to_json` provides the CI representation.
+
+## Evidence and compatibility scope
+
+- Snapshots store the original invocation, the observable field set, and a
+  versioned parser observation. Missing values and undeclared fields remain
+  distinguishable. String, Boolean, Int32 and ordered positional values are
+  supported. Reports retain old and new values and their sources.
+- A comparison requires identical case IDs, argument strings, and field sets.
+  Ordering of cases and observed fields is immaterial. Duplicate or unknown
+  snapshot keys, unsupported types or versions, and invalid UTF-8 at the CLI
+  boundary are diagnosed. Rejection codes are compared. Help, version and
+  rejection wording may change without a compatibility finding.
+- The verdict covers the supplied case suite and the fields it observes. Use
+  fixtures with placeholders for passwords and tokens because argv and values
+  are written verbatim to snapshots and reports.
+- The library targets Wasm, Wasm-GC, JavaScript and native. File-based demo and
+  gate commands target Wasm and native. The parser adapter accepts already
+  tokenized argv. Shell expansion, environment acquisition and execution of
+  commands are outside its interface.
+
+The next planned milestones are checked migration suggestions for explicit
+rename rules, then adapters for additional MoonBit CLI parsers. See
+[SOURCES.md](SOURCES.md) for dependencies and demo provenance.
