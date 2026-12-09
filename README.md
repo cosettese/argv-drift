@@ -113,6 +113,35 @@ moon run --target wasm examples/migrations -- suggest baseline.json examples/mig
 The report verifies that replacing the reassigned `-s` with `--steps` still
 applies five migrations. The candidate rejects the proposed `--preview` spelling,
 so the example returns exit `1` and retains the parser diagnostic. Only literal
-one-token replacements are supported. Adapters for additional MoonBit CLI
-parsers are planned. See [SOURCES.md](SOURCES.md) for dependencies and sample
-provenance.
+one-token replacements are supported. See [SOURCES.md](SOURCES.md) for
+dependencies and sample provenance.
+
+## Use MoonBit's standard-library argparse
+
+Import `cosettese/argv-drift/argparse` as `@capture` when the application
+uses `moonbitlang/core/argparse` directly. Pass its actual `Command` to
+`@capture.capture(command, cases, routes)`. Each entry in `routes` describes
+the observed declarations at a selected command path. For the root command,
+use an empty path. Include inherited globals that the suite observes.
+
+```moonbit
+let routes : Array[@capture.RouteFields] = [
+  {
+    route: ["deploy"],
+    fields: {"target": Scalar, "label": RepeatedOption, "verbose": Counter},
+  },
+]
+let snapshot = @capture.capture(command, cases, routes, env={"TARGET": "staging"})
+```
+
+The observation schema records the shape of declared but unset fields, which
+the parser's result maps omit. Repeated option and positional values keep
+their order. Source records follow argparse's field-level provenance, and
+the environment is an explicit input. Ancestor-local arguments are outside
+the selected command scope. The adapter reports missing routes, undeclared
+observed values, and incompatible value shapes as errors. If a field no
+longer exists on a route, omit it from that release's observation schema.
+
+Run `moon test argparse --target wasm --deny-warn` for a runnable deployment
+example covering an option rename, inherited verbosity, and an unsafe
+migration that changes the destination's region.

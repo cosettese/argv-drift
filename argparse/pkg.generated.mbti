@@ -1,0 +1,33 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "cosettese/argv-drift/argparse"
+
+import {
+  "cosettese/argv-drift",
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn audit_migrations(@moonbitlang/core/argparse.Command, @argv-drift.Snapshot, Array[@argv-drift.MigrationRule], Array[RouteFields], env? : Map[String, String]) -> Array[@argv-drift.Migration] raise
+
+pub fn capture(@moonbitlang/core/argparse.Command, Array[@argv-drift.Case], Array[RouteFields], env? : Map[String, String]) -> @argv-drift.Snapshot raise
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum FieldKind {
+  Scalar
+  RepeatedOption
+  Positional
+  Boolean
+  Counter
+}
+
+pub(all) struct RouteFields {
+  route : Array[String]
+  fields : Map[String, FieldKind]
+}
+
+// Type aliases
+
+// Traits

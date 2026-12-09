@@ -38,6 +38,7 @@ pub(all) enum BindingValue {
   Text(String?)
   Integer(Int32?)
   Flag(Bool)
+  OptionValues(Array[String])
   Positionals(Array[String])
 }
 

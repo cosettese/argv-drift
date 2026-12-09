@@ -25,6 +25,7 @@ pub(all) enum BindingValue {
   Text(String?)
   Integer(Int32?)
   Flag(Bool)
+  OptionValues(Array[String])
   Positionals(Array[String])
 }
 
@@ -156,16 +157,18 @@ fn validate_observation(
         raise invalid(at, "bindings must cover exactly the declared fields")
       }
       let bindings = sorted.map(binding => {
-        if binding.value is Positionals(values) {
-          { ..binding, value: Positionals(values.copy()), }
-        } else {
-          binding
+        match binding.value {
+          Positionals(values) =>
+            { ..binding, value: Positionals(values.copy()), }
+          OptionValues(values) =>
+            { ..binding, value: OptionValues(values.copy()), }
+          _ => binding
         }
       })
       for binding in bindings {
         let present = match binding.value {
           Undeclared | Text(None) | Integer(None) => false
-          Positionals(values) => !values.is_empty()
+          Positionals(values) | OptionValues(values) => !values.is_empty()
           Flag(true) | Text(Some(_)) | Integer(Some(_)) => true
           Flag(false) => binding.source is Some(_)
         }

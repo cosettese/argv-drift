@@ -28,7 +28,7 @@ jobs:
       - run: moon fmt --check scripts/verify-demo.mbtx
       - run: moon check --target all --deny-warn
       - run: moon info --target wasm
-      - run: git diff --exit-code -- pkg.generated.mbti cmder/pkg.generated.mbti cmd/argv-drift/pkg.generated.mbti examples/migrations/pkg.generated.mbti
+      - run: git diff --exit-code -- pkg.generated.mbti argparse/pkg.generated.mbti cmder/pkg.generated.mbti cmd/argv-drift/pkg.generated.mbti examples/migrations/pkg.generated.mbti
       - run: moon test --target wasm --deny-warn
       - run: moon test --target wasm-gc --deny-warn
       - run: moon test --target js --deny-warn

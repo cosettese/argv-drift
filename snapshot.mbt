@@ -18,6 +18,7 @@ fn binding_json(binding : Binding) -> Json {
     Integer(None) => ("integer", Json::null())
     Integer(Some(value)) => ("integer", @json.to_json(value))
     Flag(value) => ("flag", Json::boolean(value))
+    OptionValues(values) => ("option_values", @json.to_json(values))
     Positionals(values) => ("positionals", @json.to_json(values))
   }
   {
@@ -196,6 +197,7 @@ fn read_binding(value : Json, at : String) -> Binding raise AuditError {
     ("flag", True) => Flag(true)
     ("flag", False) => Flag(false)
     ("flag", _) => raise invalid(payload, "expected a Boolean")
+    ("option_values", value) => OptionValues(text_array(value, payload))
     ("positionals", value) => Positionals(text_array(value, payload))
     _ =>
       raise invalid(
