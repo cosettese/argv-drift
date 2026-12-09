@@ -41,6 +41,13 @@ async fn verify(target : String, dir : String) -> Unit {
   let retained = dir + "/retained.json"
   let span_baseline = dir + "/span-baseline.json"
   snapshot(target, "baseline", base)
+  let stable = run(
+    target,
+    "examples/migrations",
+    ["stable", "examples/migrations/cases.json"],
+    0,
+  )
+  assert_eq(stable.stdout(), @fs.read_file(base).text())
   let span_fixture = run(
     target,
     "examples/migrations",

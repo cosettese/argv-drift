@@ -170,6 +170,23 @@ pub fn capture(
 }
 
 ///|
+/// Verify repeated parses against the same explicit environment input.
+pub fn capture_stable(
+  command : @parser.Command,
+  cases : Array[@drift.Case],
+  routes : Array[RouteFields],
+  env~ : Map[String, String] = Map([]),
+  passes~ : Int32 = 2,
+) -> @drift.Snapshot raise {
+  validate_routes(routes)
+  @drift.capture_stable(
+    cases,
+    (argv, observed) => observe(command, routes, env, argv, observed),
+    passes~,
+  )
+}
+
+///|
 /// Verify token replacements with a standard-library candidate command.
 pub fn audit_migrations(
   command : @parser.Command,

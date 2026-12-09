@@ -11,6 +11,8 @@ pub fn audit_migrations(@moonbitlang/core/argparse.Command, @argv-drift.Snapshot
 
 pub fn capture(@moonbitlang/core/argparse.Command, Array[@argv-drift.Case], Array[RouteFields], env? : Map[String, String]) -> @argv-drift.Snapshot raise
 
+pub fn capture_stable(@moonbitlang/core/argparse.Command, Array[@argv-drift.Case], Array[RouteFields], env? : Map[String, String], passes? : Int32) -> @argv-drift.Snapshot raise
+
 // Errors
 
 // Types and methods

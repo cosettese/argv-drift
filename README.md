@@ -141,6 +141,18 @@ JSON code blocks so it does not become Markdown markup.
 
 ## Evidence and compatibility scope
 
+Use `capture_stable` in the core package or either parser adapter to check
+that a parser produces equivalent observations across repeated passes. The
+first pass uses canonical case order, the second reverses the order, and
+subsequent passes alternate. A change aborts capture with the offending
+pass and comparison evidence. This uses the same compatibility semantics
+as the release gate, including ignoring changes to rejection wording. The
+call returns the first snapshot after all requested passes agree.
+
+```sh
+moon run --target wasm examples/migrations -- stable examples/migrations/cases.json
+```
+
 - Snapshots store the original invocation, the observable field set, and a
   versioned parser observation. Missing values and undeclared fields remain
   distinguishable. String, Boolean, Int32 and ordered positional values are

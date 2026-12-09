@@ -15,6 +15,8 @@ pub fn audit_migrations(Snapshot, Array[MigrationRule], (ArrayView[String], Arra
 
 pub fn capture(Array[Case], (ArrayView[String], ArrayView[String]) -> Observation raise) -> Snapshot raise
 
+pub fn capture_stable(Array[Case], (ArrayView[String], ArrayView[String]) -> Observation raise, passes? : Int32) -> Snapshot raise
+
 pub fn cases_from_json(StringView) -> Array[Case] raise AuditError
 
 pub fn compare(Snapshot, Snapshot) -> Report raise AuditError

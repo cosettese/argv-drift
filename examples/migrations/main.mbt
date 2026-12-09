@@ -66,14 +66,17 @@ async fn main {
           @env.exit(2)
         }
       }
-    ["baseline" | "compatible" | "regressed" as profile, path] =>
+    ["baseline" | "compatible" | "regressed" | "stable" as profile, path] =>
       try {
         let bytes = @fs.read_binary(path)
         let text = @utf8.decode(bytes[:], ignore_bom=true)
-        let snapshot = @capture.capture(
-          migration_cli(profile),
-          @drift.cases_from_json(text),
-        )
+        let app = migration_cli(profile)
+        let cases = @drift.cases_from_json(text)
+        let snapshot = if profile == "stable" {
+          @capture.capture_stable(app, cases)
+        } else {
+          @capture.capture(app, cases)
+        }
         println(snapshot.to_json().stringify(indent=2))
       } catch {
         error => {
@@ -83,7 +86,7 @@ async fn main {
       }
     _ => {
       @stdio.stderr.text.write(
-        "Usage: <baseline|compatible|regressed> <cases.json>\n       suggest <baseline.json> <rules.json>\n",
+        "Usage: <baseline|compatible|regressed|stable> <cases.json>\n       suggest <baseline.json> <rules.json>\n",
       )
       @env.exit(2)
     }

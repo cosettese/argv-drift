@@ -10,6 +10,8 @@ pub fn audit_migrations(@hustcer/cmder.CliApp, @argv-drift.Snapshot, Array[@argv
 
 pub fn capture(@hustcer/cmder.CliApp, Array[@argv-drift.Case]) -> @argv-drift.Snapshot raise
 
+pub fn capture_stable(@hustcer/cmder.CliApp, Array[@argv-drift.Case], passes? : Int32) -> @argv-drift.Snapshot raise
+
 // Errors
 
 // Types and methods

@@ -91,6 +91,20 @@ pub fn capture(
 }
 
 ///|
+/// Verify repeated parses before returning a snapshot.
+pub fn capture_stable(
+  app : @cli.CliApp,
+  cases : Array[@drift.Case],
+  passes~ : Int32 = 2,
+) -> @drift.Snapshot raise {
+  @drift.capture_stable(
+    cases,
+    (argv, fields) => observe(app, argv, fields),
+    passes~,
+  )
+}
+
+///|
 /// Verify token replacements against the candidate application's parser.
 pub fn audit_migrations(
   app : @cli.CliApp,

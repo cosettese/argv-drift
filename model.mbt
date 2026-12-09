@@ -191,10 +191,49 @@ pub fn capture(
   cases : Array[Case],
   evaluate : (ArrayView[String], ArrayView[String]) -> Observation raise,
 ) -> Snapshot raise {
+  capture_ordered(validate_cases(cases), evaluate)
+}
+
+///|
+fn capture_ordered(
+  cases : Array[Case],
+  evaluate : (ArrayView[String], ArrayView[String]) -> Observation raise,
+) -> Snapshot raise {
   let rows : Array[Row] = []
-  for input in validate_cases(cases) {
+  for input in cases {
     let observation = evaluate(input.argv[:], input.fields[:])
     rows.push({ input, observation: validate_observation(input, observation), })
   }
+  rows.sort_by_key(row => row.input.id)
   { rows, }
+}
+
+///|
+/// Capture a suite only if its parser observations remain equivalent across
+/// the requested passes. Alternate the input order to detect shared state.
+/// Pass counts 2 through 16 are supported, including the initial capture.
+pub fn capture_stable(
+  cases : Array[Case],
+  evaluate : (ArrayView[String], ArrayView[String]) -> Observation raise,
+  passes~ : Int32 = 2,
+) -> Snapshot raise {
+  guard passes >= 2 && passes <= 16 else {
+    raise invalid("capture passes", "expected between 2 and 16 passes")
+  }
+  let forward = validate_cases(cases)
+  let reverse = forward.rev()
+  let reference = capture_ordered(forward, evaluate)
+  for index in 1..<passes {
+    let order = if index % 2 == 0 { forward } else { reverse }
+    let current = capture_ordered(order, evaluate)
+    let report = compare(reference, current)
+    guard report.compatible() else {
+      let at = "capture pass \{index + 1}"
+      raise invalid(
+        at,
+        "parser results changed: " + report.to_json().stringify(),
+      )
+    }
+  }
+  reference
 }
