@@ -38,6 +38,7 @@ async fn verify(target : String, dir : String) -> Unit {
   let base = dir + "/baseline.json"
   let other = dir + "/candidate.json"
   let planned = dir + "/planned.json"
+  let retained = dir + "/retained.json"
   snapshot(target, "baseline", base)
   let recipe = "examples/migrations/rules.json"
   let plan = run(target, "cmd/argv-drift", ["plan-migrations", base, recipe], 0)
@@ -84,6 +85,51 @@ async fn verify(target : String, dir : String) -> Unit {
     fail("expected the same four calls to remain compatible")
   }
   snapshot(target, "regressed", other)
+  let partial = run(
+    target,
+    "examples/migrations",
+    ["baseline", "examples/migrations/retained-cases.json"],
+    0,
+  )
+  @fs.write_file(retained, partial.stdout())
+  let release_plan = run(
+    target,
+    "cmd/argv-drift",
+    ["plan-releases", "v1", retained, "v2", base],
+    0,
+  )
+  @fs.write_file(planned, release_plan.stdout())
+  let union = run(target, "examples/migrations", ["regressed", planned], 0)
+  assert_eq(
+    union.stdout(),
+    run(
+      target,
+      "examples/migrations",
+      ["regressed", "examples/migrations/cases.json"],
+      0,
+    ).stdout(),
+  )
+  @fs.write_file(other, union.stdout())
+  let projected = run(
+    target,
+    "cmd/argv-drift",
+    ["verify-release-plan", other, "v1", retained, "v2", base],
+    1,
+  )
+  guard @json.parse(projected.stdout())
+    is {
+      "releases": Array(
+        [
+          { "release": String("v1"), "report": { "compatible": True, .. }, .. },
+          { "release": String("v2"), "report": { "compatible": False, .. }, .. },
+        ],
+      ),
+      ..
+    } else {
+    fail(
+      "expected retained callers to pass while the expanded suite detects drift",
+    )
+  }
   let matrix = run(
     target,
     "cmd/argv-drift",
@@ -171,6 +217,7 @@ async fn main {
     @fs.remove(dir + "/baseline.json", allow_missing=true)
     @fs.remove(dir + "/candidate.json", allow_missing=true)
     @fs.remove(dir + "/planned.json", allow_missing=true)
+    @fs.remove(dir + "/retained.json", allow_missing=true)
     @fs.rmdir(dir)
   }
   verify(target, dir)

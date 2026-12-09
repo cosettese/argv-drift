@@ -90,6 +90,21 @@ The report names each release and retains every compatibility finding. Exit
 that the release list or evidence is invalid. Use
 `compare_releases(baselines, candidate)` to embed this check.
 
+When retained releases use different suites, generate a candidate suite
+covering all their cases and observed fields. Capture it once with the
+candidate, then verify exactly that coverage:
+
+```sh
+moon run --target wasm cmd/argv-drift -- plan-releases v1.4 release-1.4.json v1.5 release-1.5.json > combined.json
+# Capture combined.json with the candidate's parser to produce candidate.json.
+moon run --target wasm cmd/argv-drift -- verify-release-plan candidate.json v1.4 release-1.4.json v1.5 release-1.5.json
+```
+
+Each baseline is checked against its own portion of the candidate. Reusing a
+case ID requires identical literal argv even when the observed fields differ.
+Use `plan_releases`, `ReleasePlan::cases_json`, and `ReleasePlan::verify` to
+embed this workflow.
+
 ## Evidence and compatibility scope
 
 - Snapshots store the original invocation, the observable field set, and a

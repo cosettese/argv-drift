@@ -1,5 +1,53 @@
 ///|
-let usage = "Usage: argv-drift check <baseline.json> <candidate.json>\n       argv-drift check-releases <candidate.json> <release> <baseline.json> ...\n       argv-drift plan-migrations <baseline.json> <rules.json>\n       argv-drift verify-migrations <baseline.json> <rules.json> <candidate.json>"
+let usage = "Usage: argv-drift check <baseline.json> <candidate.json>\n       argv-drift check-releases <candidate.json> <release> <baseline.json> ...\n       argv-drift plan-releases <release> <baseline.json> ...\n       argv-drift verify-release-plan <candidate.json> <release> <baseline.json> ...\n       argv-drift plan-migrations <baseline.json> <rules.json>\n       argv-drift verify-migrations <baseline.json> <rules.json> <candidate.json>"
+
+///|
+async fn load_baselines(
+  releases : ArrayView[String],
+) -> Array[@drift.ReleaseBaseline] {
+  guard !releases.is_empty() && releases.length() % 2 == 0 else {
+    raise @drift.AuditError::Invalid(
+      at="releases",
+      reason="supply release and baseline file pairs",
+    )
+  }
+  let baselines : Array[@drift.ReleaseBaseline] = []
+  for pair in 0..<(releases.length() / 2) {
+    let index = pair * 2
+    baselines.push({
+      release: releases[index],
+      snapshot: load_snapshot(releases[index + 1]),
+    })
+  }
+  baselines
+}
+
+///|
+fn print_matrix(matrix : @drift.ReleaseMatrix) -> Unit {
+  println(matrix.to_json().stringify(indent=2))
+  if !matrix.compatible() {
+    @env.exit(1)
+  }
+}
+
+///|
+async fn run_release_plan(
+  releases : ArrayView[String],
+  candidate : String?,
+) -> Unit {
+  try {
+    let plan = @drift.plan_releases(load_baselines(releases))
+    match candidate {
+      None => println(plan.cases_json().stringify(indent=2))
+      Some(path) => print_matrix(plan.verify(load_snapshot(path)))
+    }
+  } catch {
+    error => {
+      @stdio.stderr.text.write("argv-drift: \{error}\n")
+      @env.exit(2)
+    }
+  }
+}
 
 ///|
 async fn load_rules(
@@ -64,6 +112,9 @@ async fn main {
   let args = @env.args()
   match args[1:] {
     ["--help" | "-h"] => println(usage)
+    ["plan-releases", .. releases] => run_release_plan(releases, None)
+    ["verify-release-plan", candidate, .. releases] =>
+      run_release_plan(releases, Some(candidate))
     ["plan-migrations", baseline, rules] =>
       run_migrations(baseline, rules, None)
     ["verify-migrations", baseline, rules, candidate] =>
@@ -85,30 +136,12 @@ async fn main {
         }
       }
     ["check-releases", candidate, .. releases] =>
-      try {
-        guard !releases.is_empty() && releases.length() % 2 == 0 else {
-          raise @drift.AuditError::Invalid(
-            at="check-releases",
-            reason="supply release and baseline file pairs",
-          )
-        }
-        let baselines : Array[@drift.ReleaseBaseline] = []
-        for pair in 0..<(releases.length() / 2) {
-          let index = pair * 2
-          baselines.push({
-            release: releases[index],
-            snapshot: load_snapshot(releases[index + 1]),
-          })
-        }
-        let matrix = @drift.compare_releases(
-          baselines,
+      print_matrix(
+        @drift.compare_releases(
+          load_baselines(releases),
           load_snapshot(candidate),
-        )
-        println(matrix.to_json().stringify(indent=2))
-        if !matrix.compatible() {
-          @env.exit(1)
-        }
-      } catch {
+        ),
+      ) catch {
         error => {
           @stdio.stderr.text.write("argv-drift: \{error}\n")
           @env.exit(2)

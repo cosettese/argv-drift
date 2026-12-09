@@ -35,12 +35,9 @@ pub fn ReleaseMatrix::to_json(self : ReleaseMatrix) -> Json {
 }
 
 ///|
-/// Compare a candidate with every supported release. Unusable evidence is
-/// reported with its release label; comparable regressions are all retained.
-pub fn compare_releases(
+fn ordered_baselines(
   baselines : Array[ReleaseBaseline],
-  candidate : Snapshot,
-) -> ReleaseMatrix raise AuditError {
+) -> Array[ReleaseBaseline] raise AuditError {
   guard !baselines.is_empty() else {
     raise invalid("releases", "supply at least one supported release")
   }
@@ -49,16 +46,34 @@ pub fn compare_releases(
   for entry in baselines {
     by_release[entry.release] = entry.snapshot
   }
+  labels.map(release => { release, snapshot: by_release[release], })
+}
+
+///|
+fn review_baseline(
+  entry : ReleaseBaseline,
+  candidate : Snapshot,
+) -> ReleaseReview raise AuditError {
+  let report = compare(entry.snapshot, candidate) catch {
+    error =>
+      raise invalid(
+        "release " + Json::string(entry.release).stringify(),
+        "\{error}",
+      )
+  }
+  { release: entry.release, report, }
+}
+
+///|
+/// Compare a candidate with every supported release. Unusable evidence is
+/// reported with its release label; comparable regressions are all retained.
+pub fn compare_releases(
+  baselines : Array[ReleaseBaseline],
+  candidate : Snapshot,
+) -> ReleaseMatrix raise AuditError {
   let reviews = []
-  for release in labels {
-    let report = compare(by_release[release], candidate) catch {
-      error =>
-        raise invalid(
-          "release " + Json::string(release).stringify(),
-          "\{error}",
-        )
-    }
-    reviews.push({ release, report, })
+  for entry in ordered_baselines(baselines) {
+    reviews.push(review_baseline(entry, candidate))
   }
   { reviews, }
 }

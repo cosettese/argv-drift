@@ -1,0 +1,9 @@
+{
+  "cases": [
+    {
+      "id": "operations/explicit-single-rollback",
+      "argv": ["db", "migrate", "down", "--steps", "1"],
+      "fields": ["steps"]
+    }
+  ]
+}
