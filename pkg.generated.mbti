@@ -7,11 +7,15 @@ import {
 }
 
 // Values
+pub fn audit_migrations(Snapshot, Array[MigrationRule], (ArrayView[String], ArrayView[String]) -> Observation raise) -> Array[Migration] raise
+
 pub fn capture(Array[Case], (ArrayView[String], ArrayView[String]) -> Observation raise) -> Snapshot raise
 
 pub fn cases_from_json(StringView) -> Array[Case] raise AuditError
 
 pub fn compare(Snapshot, Snapshot) -> Report raise AuditError
+
+pub fn migration_rules_from_json(StringView) -> Array[MigrationRule] raise AuditError
 
 // Errors
 #derive(@debug.Debug)
@@ -62,6 +66,20 @@ pub struct Finding {
   after : @json.Json
 }
 
+pub struct Migration {
+  case_id : String
+  original_argv : Array[String]
+  candidate_argv : Array[String]
+  findings : Array[Finding]
+}
+pub fn Migration::to_json(Self) -> @json.Json
+pub fn Migration::verified(Self) -> Bool
+
+pub(all) struct MigrationRule {
+  case_id : String
+  edits : Array[TokenEdit]
+}
+
 #derive(Eq, @debug.Debug)
 pub(all) enum Observation {
   Parsed(route~ : Array[String], bindings~ : Array[Binding])
@@ -89,6 +107,12 @@ pub(all) enum Source {
   Default
   Environment
   Override
+}
+
+pub(all) struct TokenEdit {
+  index : Int32
+  expected : String
+  replacement : String
 }
 
 // Type aliases

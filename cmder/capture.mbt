@@ -87,26 +87,45 @@ pub fn capture(
   app : @cli.CliApp,
   cases : Array[@drift.Case],
 ) -> @drift.Snapshot raise {
-  @drift.capture(cases, (argv, observed) => {
-    match app.parse(argv~) {
-      Parsed(invocation) => {
-        let fields = visible_fields(app, invocation)
-        let bindings = []
-        for name in observed {
-          bindings.push(observe_binding(invocation, fields, name))
-        }
-        @drift.Observation::Parsed(
-          route=invocation.command_path[:].to_owned(),
-          bindings~,
-        )
-      }
-      Help(_) => @drift.Observation::Help
-      Version(_) => @drift.Observation::Version
-      Failed(error) =>
-        @drift.Observation::Rejected(
-          code=rejection_code(error),
-          message=error.message(),
-        )
-    }
+  @drift.capture(cases, (argv, observed) => observe(app, argv, observed))
+}
+
+///|
+/// Verify token replacements against the candidate application's parser.
+pub fn audit_migrations(
+  app : @cli.CliApp,
+  baseline : @drift.Snapshot,
+  rules : Array[@drift.MigrationRule],
+) -> Array[@drift.Migration] raise {
+  @drift.audit_migrations(baseline, rules, (argv, observed) => {
+    observe(app, argv, observed)
   })
+}
+
+///|
+fn observe(
+  app : @cli.CliApp,
+  argv : ArrayView[String],
+  observed : ArrayView[String],
+) -> @drift.Observation raise {
+  match app.parse(argv~) {
+    Parsed(invocation) => {
+      let fields = visible_fields(app, invocation)
+      let bindings = []
+      for name in observed {
+        bindings.push(observe_binding(invocation, fields, name))
+      }
+      @drift.Observation::Parsed(
+        route=invocation.command_path[:].to_owned(),
+        bindings~,
+      )
+    }
+    Help(_) => @drift.Observation::Help
+    Version(_) => @drift.Observation::Version
+    Failed(error) =>
+      @drift.Observation::Rejected(
+        code=rejection_code(error),
+        message=error.message(),
+      )
+  }
 }

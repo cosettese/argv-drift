@@ -95,6 +95,24 @@ captured evidence. `compare` returns a structured `Report` for embedding and
   tokenized argv. Shell expansion, environment acquisition and execution of
   commands are outside its interface.
 
-The next planned milestones are checked migration suggestions for explicit
-rename rules, then adapters for additional MoonBit CLI parsers. See
-[SOURCES.md](SOURCES.md) for dependencies and demo provenance.
+## Verify a replacement command
+
+Use `@capture.audit_migrations(candidate_app, baseline, rules)` to reparse
+explicit replacements with the candidate. A rule names a captured case and
+supplies zero-based token indices, an expected old token and a replacement.
+Indices refer to the original argv. Stale or overlapping edits are errors.
+A result is verified only when the candidate reproduces the recorded route,
+observed values and value sources.
+
+After producing `baseline.json` from the earlier example, run:
+
+```sh
+moon run --target wasm examples/migrations -- suggest baseline.json examples/migrations/rules.json
+```
+
+The report verifies that replacing the reassigned `-s` with `--steps` still
+applies five migrations. The candidate rejects the proposed `--preview` spelling,
+so the example returns exit `1` and retains the parser diagnostic. Only literal
+one-token replacements are supported. Adapters for additional MoonBit CLI
+parsers are planned. See [SOURCES.md](SOURCES.md) for dependencies and sample
+provenance.

@@ -38,6 +38,27 @@ async fn verify(target : String, dir : String) -> Unit {
   let base = dir + "/baseline.json"
   let other = dir + "/candidate.json"
   snapshot(target, "baseline", base)
+  let suggestions = run(
+    target,
+    "examples/migrations",
+    ["suggest", base, "examples/migrations/rules.json"],
+    1,
+  )
+  guard @json.parse(suggestions.stdout())
+    is [
+      {
+        "verified": True,
+        "candidate_argv": Array([.., String("--steps"), String("5")]),
+        ..
+      },
+      {
+        "verified": False,
+        "findings": Array([{ "kind": String("outcome_changed"), .. }]),
+        ..
+      },
+    ] else {
+    fail("expected one verified migration and one rejected replacement")
+  }
   snapshot(target, "compatible", other)
   let pass = run(target, "cmd/argv-drift", ["check", base, other], 0)
   guard @json.parse(pass.stdout())

@@ -4,7 +4,11 @@ fn migration_cli(profile : String) -> @cli.CliApp raise @cli.CliError {
   let up_options = if regress {
     [@cli.int("steps"), @cli.int("max-attempts", short='s')]
   } else {
-    [@cli.bool("dry-run"), @cli.int("steps", short='s')]
+    [
+      @cli.bool("dry-run"),
+      @cli.int("steps", short='s'),
+      @cli.int("max-attempts"),
+    ]
   }
   @cli.cli(name="myapp", commands=[
     @cli.command(name="db", subcommands=[
@@ -35,6 +39,33 @@ fn migration_cli(profile : String) -> @cli.CliApp raise @cli.CliError {
 async fn main {
   let argv = @env.args()
   match argv[1:] {
+    ["suggest", baseline_path, rules_path] =>
+      try {
+        let baseline = @drift.Snapshot::from_json(
+          @utf8.decode(@fs.read_binary(baseline_path)[:], ignore_bom=true),
+        )
+        let rules = @drift.migration_rules_from_json(
+          @utf8.decode(@fs.read_binary(rules_path)[:], ignore_bom=true),
+        )
+        let suggestions = @capture.audit_migrations(
+          migration_cli("regressed"),
+          baseline,
+          rules,
+        )
+        println(
+          Json::array(suggestions.map(result => result.to_json())).stringify(
+            indent=2,
+          ),
+        )
+        if suggestions.iter().any(result => !result.verified()) {
+          @env.exit(1)
+        }
+      } catch {
+        error => {
+          @stdio.stderr.text.write("migration demo: \{error}\n")
+          @env.exit(2)
+        }
+      }
     ["baseline" | "compatible" | "regressed" as profile, path] =>
       try {
         let bytes = @fs.read_binary(path)
@@ -52,7 +83,7 @@ async fn main {
       }
     _ => {
       @stdio.stderr.text.write(
-        "Usage: <baseline|compatible|regressed> <cases.json>\n",
+        "Usage: <baseline|compatible|regressed> <cases.json>\n       suggest <baseline.json> <rules.json>\n",
       )
       @env.exit(2)
     }

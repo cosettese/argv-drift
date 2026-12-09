@@ -1,0 +1,12 @@
+{
+  "migrations": [
+    {
+      "case_id": "ci/apply-five-migrations",
+      "edits": [{"index": 3, "expected": "-s", "replacement": "--steps"}]
+    },
+    {
+      "case_id": "release/preview-pending-migrations",
+      "edits": [{"index": 3, "expected": "--dry-run", "replacement": "--preview"}]
+    }
+  ]
+}

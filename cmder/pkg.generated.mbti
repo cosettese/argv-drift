@@ -6,6 +6,8 @@ import {
 }
 
 // Values
+pub fn audit_migrations(@hustcer/cmder.CliApp, @argv-drift.Snapshot, Array[@argv-drift.MigrationRule]) -> Array[@argv-drift.Migration] raise
+
 pub fn capture(@hustcer/cmder.CliApp, Array[@argv-drift.Case]) -> @argv-drift.Snapshot raise
 
 // Errors
