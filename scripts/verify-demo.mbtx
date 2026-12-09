@@ -37,13 +37,26 @@ async fn snapshot(target : String, profile : String, path : String) -> Unit {
 async fn verify(target : String, dir : String) -> Unit {
   let base = dir + "/baseline.json"
   let other = dir + "/candidate.json"
+  let planned = dir + "/planned.json"
   snapshot(target, "baseline", base)
+  let recipe = "examples/migrations/rules.json"
+  let plan = run(target, "cmd/argv-drift", ["plan-migrations", base, recipe], 0)
+  @fs.write_file(planned, plan.stdout())
+  let migrated = run(target, "examples/migrations", ["regressed", planned], 0)
+  @fs.write_file(other, migrated.stdout())
+  let verification = run(
+    target,
+    "cmd/argv-drift",
+    ["verify-migrations", base, recipe, other],
+    1,
+  )
   let suggestions = run(
     target,
     "examples/migrations",
     ["suggest", base, "examples/migrations/rules.json"],
     1,
   )
+  assert_eq(verification.stdout(), suggestions.stdout())
   guard @json.parse(suggestions.stdout())
     is [
       {
@@ -157,6 +170,7 @@ async fn main {
   defer {
     @fs.remove(dir + "/baseline.json", allow_missing=true)
     @fs.remove(dir + "/candidate.json", allow_missing=true)
+    @fs.remove(dir + "/planned.json", allow_missing=true)
     @fs.rmdir(dir)
   }
   verify(target, dir)

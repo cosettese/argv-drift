@@ -73,14 +73,23 @@ fn rewrite_argv(
 }
 
 ///|
-/// Reparse explicit token replacements against a candidate parser. Verification
-/// requires an originally parsed case and identical observed route, values and
-/// value sources. Every recipe is checked before the parser is called.
-pub fn audit_migrations(
+priv struct PlannedCase {
+  old : Row
+  rewritten : Case
+}
+
+///|
+/// A reusable migration suite tied to the baseline and literal edit rules.
+pub struct MigrationPlan {
+  priv cases : Array[PlannedCase]
+}
+
+///|
+/// Build a migration suite before contacting a candidate parser.
+pub fn plan_migrations(
   baseline : Snapshot,
   rules : Array[MigrationRule],
-  evaluate : (ArrayView[String], ArrayView[String]) -> Observation raise,
-) -> Array[Migration] raise {
+) -> MigrationPlan raise AuditError {
   guard !rules.is_empty() else {
     raise invalid("migrations", "at least one rule is required")
   }
@@ -102,25 +111,74 @@ pub fn audit_migrations(
     }
     planned[rule.case_id] = rewrite_argv(old.input, rule.edits)
   }
-  let results = []
+  let cases = []
   for old in baseline.rows {
     if planned.get(old.input.id) is Some(argv) {
-      let observation = validate_observation(
-        old.input,
-        evaluate(argv[:], old.input.fields[:]),
-      )
-      let report = compare({ rows: [old], }, {
-        rows: [{ input: old.input, observation, }],
-      })
-      results.push({
-        case_id: old.input.id,
-        original_argv: old.input.argv.copy(),
-        candidate_argv: argv,
-        findings: report.findings,
-      })
+      cases.push({ old, rewritten: { ..old.input, argv, }, })
     }
   }
-  results
+  { cases, }
+}
+
+///|
+/// Export the exact rewritten case suite for capture on a separate build.
+pub fn MigrationPlan::cases_json(self : MigrationPlan) -> Json {
+  {
+    "cases": Json::array(
+      self.cases.map(item => {
+        "id": Json::string(item.rewritten.id),
+        "argv": @json.to_json(item.rewritten.argv),
+        "fields": @json.to_json(item.rewritten.fields),
+      }),
+    ),
+  }
+}
+
+///|
+/// Verify a separately captured suite. Every rewritten argv and observed
+/// field must match the plan before its parser behavior is used as evidence.
+pub fn MigrationPlan::verify(
+  self : MigrationPlan,
+  candidate : Snapshot,
+) -> Array[Migration] raise AuditError {
+  let old_by_rewritten_argv : Snapshot = {
+    rows: self.cases.map(item => {
+      input: item.rewritten,
+      observation: item.old.observation,
+    }),
+  }
+  let report = compare(old_by_rewritten_argv, candidate)
+  let findings : Map[String, Array[Finding]] = Map([])
+  for finding in report.findings {
+    let bucket = findings.get_or_init(finding.case_id, () => [])
+    bucket.push(finding)
+  }
+  self.cases.map(item => {
+    let original = item.old.input.argv
+    let case_id = item.old.input.id
+    {
+      case_id,
+      original_argv: original.copy(),
+      candidate_argv: item.rewritten.argv.copy(),
+      findings: findings
+      .get(case_id)
+      .unwrap_or([])
+      .map(finding => { ..finding, argv: original.copy(), }),
+    }
+  })
+}
+
+///|
+/// Reparse explicit token replacements against a candidate parser.
+/// Verification requires an identical recorded route, values and sources.
+pub fn audit_migrations(
+  baseline : Snapshot,
+  rules : Array[MigrationRule],
+  evaluate : (ArrayView[String], ArrayView[String]) -> Observation raise,
+) -> Array[Migration] raise {
+  let plan = plan_migrations(baseline, rules)
+  let capture_cases = plan.cases.map(item => item.rewritten)
+  plan.verify(capture(capture_cases, evaluate))
 }
 
 ///|

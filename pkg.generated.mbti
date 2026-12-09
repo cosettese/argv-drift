@@ -19,6 +19,8 @@ pub fn compare_releases(Array[ReleaseBaseline], Snapshot) -> ReleaseMatrix raise
 
 pub fn migration_rules_from_json(StringView) -> Array[MigrationRule] raise AuditError
 
+pub fn plan_migrations(Snapshot, Array[MigrationRule]) -> MigrationPlan raise AuditError
+
 // Errors
 #derive(@debug.Debug)
 pub(all) suberror AuditError {
@@ -77,6 +79,12 @@ pub struct Migration {
 }
 pub fn Migration::to_json(Self) -> @json.Json
 pub fn Migration::verified(Self) -> Bool
+
+pub struct MigrationPlan {
+  // private fields
+}
+pub fn MigrationPlan::cases_json(Self) -> @json.Json
+pub fn MigrationPlan::verify(Self, Snapshot) -> Array[Migration] raise AuditError
 
 pub(all) struct MigrationRule {
   case_id : String

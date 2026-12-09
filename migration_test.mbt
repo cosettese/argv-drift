@@ -65,3 +65,36 @@ test "a parsing replacement can still fail because it changes a value source" {
   assert_false(result[0].verified())
   assert_eq(result[0].findings[0].kind, BindingChanged)
 }
+
+///|
+test "offline migration plans require evidence for the exact rewritten invocation" {
+  let baseline = @argv_drift.capture(
+    [{ id: "deploy", argv: ["-p", "prod"], fields: [], }],
+    (_, _) => Parsed(route=["deploy"], bindings=[]),
+  )
+  let plan = @argv_drift.plan_migrations(baseline, [
+    {
+      case_id: "deploy",
+      edits: [{ index: 0, expected: "-p", replacement: "--profile", }],
+    },
+  ])
+  let document = plan.cases_json().stringify()
+  let cases = @argv_drift.cases_from_json(document)
+  assert_eq(cases[0].argv, ["--profile", "prod"])
+  let wrong = @argv_drift.capture(
+    [{ ..cases[0], argv: ["--profile", "dev"], }],
+    (_, _) => Parsed(route=["deploy"], bindings=[]),
+  )
+  try plan.verify(wrong) catch {
+    @argv_drift.AuditError::Invalid(at~, ..) =>
+      assert_true(at.contains("/argv"))
+  } noraise {
+    _ => fail("accepted evidence for different argv")
+  }
+  let captured = @argv_drift.capture(cases, (_, _) => {
+    Parsed(route=["deploy"], bindings=[])
+  })
+  let reread = @argv_drift.Snapshot::from_json(captured.to_json().stringify())
+  assert_true(plan.verify(reread)[0].verified())
+  assert_eq(plan.cases_json().stringify(), document)
+}

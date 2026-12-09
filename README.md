@@ -130,6 +130,24 @@ so the example returns exit `1` and retains the parser diagnostic. Only literal
 one-token replacements are supported. See [SOURCES.md](SOURCES.md) for
 dependencies and sample provenance.
 
+### Verify migrations from separate build jobs
+
+The release gate can also verify migration evidence without loading an
+application parser. Generate the rewritten case suite, make the candidate
+capture it, then verify that evidence against the baseline and the same rules.
+The following commands reuse the published migration example's files:
+
+```sh
+moon run --target wasm cmd/argv-drift -- plan-migrations baseline.json examples/migrations/rules.json > rewritten.json
+moon run --target wasm examples/migrations -- regressed rewritten.json > rewritten-candidate.json
+moon run --target wasm cmd/argv-drift -- verify-migrations baseline.json examples/migrations/rules.json rewritten-candidate.json
+```
+
+The gate returns `1` for an unverified migration. Missing cases, extra cases,
+and changes to the planned argv or observed fields return `2`. Embedded
+callers use `plan_migrations`, `MigrationPlan::cases_json` and
+`MigrationPlan::verify` for the same workflow.
+
 ## Use MoonBit's standard-library argparse
 
 Import `cosettese/argv-drift/argparse` as `@capture` when the application
