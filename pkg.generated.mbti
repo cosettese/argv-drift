@@ -15,6 +15,8 @@ pub fn cases_from_json(StringView) -> Array[Case] raise AuditError
 
 pub fn compare(Snapshot, Snapshot) -> Report raise AuditError
 
+pub fn compare_releases(Array[ReleaseBaseline], Snapshot) -> ReleaseMatrix raise AuditError
+
 pub fn migration_rules_from_json(StringView) -> Array[MigrationRule] raise AuditError
 
 // Errors
@@ -87,6 +89,22 @@ pub(all) enum Observation {
   Rejected(code~ : String, message~ : String)
   Help
   Version
+}
+
+pub(all) struct ReleaseBaseline {
+  release : String
+  snapshot : Snapshot
+}
+
+pub struct ReleaseMatrix {
+  reviews : Array[ReleaseReview]
+}
+pub fn ReleaseMatrix::compatible(Self) -> Bool
+pub fn ReleaseMatrix::to_json(Self) -> @json.Json
+
+pub struct ReleaseReview {
+  release : String
+  report : Report
 }
 
 pub struct Report {

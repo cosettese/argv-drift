@@ -71,6 +71,25 @@ async fn verify(target : String, dir : String) -> Unit {
     fail("expected the same four calls to remain compatible")
   }
   snapshot(target, "regressed", other)
+  let matrix = run(
+    target,
+    "cmd/argv-drift",
+    ["check-releases", other, "v2", other, "v1", base],
+    1,
+  )
+  guard @json.parse(matrix.stdout())
+    is {
+      "compatible": False,
+      "releases": Array(
+        [
+          { "release": String("v1"), "report": { "compatible": False, .. }, .. },
+          { "release": String("v2"), "report": { "compatible": True, .. }, .. },
+        ],
+      ),
+      ..
+    } else {
+    fail("expected a supported release regression alongside a passing release")
+  }
   let block = run(target, "cmd/argv-drift", ["check", base, other], 1)
   guard @json.parse(block.stdout())
     is { "compatible": False, "findings": Array(findings), .. } &&

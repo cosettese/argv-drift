@@ -76,6 +76,20 @@ returns a structured `Observation`. `Snapshot::from_json` validates previously
 captured evidence. `compare` returns a structured `Report` for embedding and
 `Report::to_json` provides the CI representation.
 
+## Check every supported release
+
+When users upgrade from multiple versions, keep a snapshot for each supported
+release and run one gate. The snapshots must share the candidate's case suite.
+
+```sh
+moon run --target wasm cmd/argv-drift -- check-releases candidate.json v1.4 release-1.4.json v1.5 release-1.5.json
+```
+
+The report names each release and retains every compatibility finding. Exit
+`1` means that at least one comparison found a regression. Exit `2` means
+that the release list or evidence is invalid. Use
+`compare_releases(baselines, candidate)` to embed this check.
+
 ## Evidence and compatibility scope
 
 - Snapshots store the original invocation, the observable field set, and a
