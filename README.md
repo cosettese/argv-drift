@@ -122,6 +122,23 @@ returns `2`. An approval is tied to the exact invocation, kind, field, and
 before/after evidence. In an embedded gate use `apply_approvals` on the
 original comparison report and retain both reports.
 
+## Read results in a pull request or runbook
+
+Put `--markdown` before `check`, `check-approved`, `check-releases` or
+`verify-release-plan` to produce a review document:
+
+```sh
+moon run --target wasm cmd/argv-drift -- --markdown check baseline.json candidate.json > review.md
+```
+
+The document starts with the verdict and counts, groups findings by original
+invocation, and includes before and after evidence for each change. Release
+reviews show separate verdicts. Approval reviews show blocking findings first
+and retain the original rationale for accepted changes. The chosen format
+leaves the gate's exit status unchanged. Omitting the flag emits JSON for
+automation. The renderer puts supplied argument and diagnostic text into
+JSON code blocks so it does not become Markdown markup.
+
 ## Evidence and compatibility scope
 
 - Snapshots store the original invocation, the observable field set, and a

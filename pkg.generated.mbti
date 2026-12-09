@@ -53,6 +53,7 @@ pub struct ApprovalReview {
 }
 pub fn ApprovalReview::passes(Self) -> Bool
 pub fn ApprovalReview::to_json(Self) -> @json.Json
+pub fn ApprovalReview::to_markdown(Self) -> String
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Binding {
@@ -134,6 +135,7 @@ pub struct ReleaseMatrix {
 }
 pub fn ReleaseMatrix::compatible(Self) -> Bool
 pub fn ReleaseMatrix::to_json(Self) -> @json.Json
+pub fn ReleaseMatrix::to_markdown(Self) -> String
 
 pub struct ReleasePlan {
   // private fields
@@ -152,6 +154,7 @@ pub struct Report {
 }
 pub fn Report::compatible(Self) -> Bool
 pub fn Report::to_json(Self) -> @json.Json
+pub fn Report::to_markdown(Self) -> String
 
 pub struct Snapshot {
   // private fields

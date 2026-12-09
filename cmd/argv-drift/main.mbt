@@ -1,5 +1,5 @@
 ///|
-let usage = "Usage: argv-drift check <baseline.json> <candidate.json>\n       argv-drift check-approved <baseline.json> <candidate.json> <approvals.json>\n       argv-drift check-releases <candidate.json> <release> <baseline.json> ...\n       argv-drift plan-releases <release> <baseline.json> ...\n       argv-drift verify-release-plan <candidate.json> <release> <baseline.json> ...\n       argv-drift plan-migrations <baseline.json> <rules.json>\n       argv-drift verify-migrations <baseline.json> <rules.json> <candidate.json>"
+let usage = "Usage: argv-drift [--markdown] check <baseline.json> <candidate.json>\n       argv-drift [--markdown] check-approved <baseline.json> <candidate.json> <approvals.json>\n       argv-drift [--markdown] check-releases <candidate.json> <release> <baseline.json> ...\n       argv-drift plan-releases <release> <baseline.json> ...\n       argv-drift [--markdown] verify-release-plan <candidate.json> <release> <baseline.json> ...\n       argv-drift plan-migrations <baseline.json> <rules.json>\n       argv-drift verify-migrations <baseline.json> <rules.json> <candidate.json>"
 
 ///|
 async fn load_approvals(
@@ -35,8 +35,14 @@ async fn load_baselines(
 }
 
 ///|
-fn print_matrix(matrix : @drift.ReleaseMatrix) -> Unit {
-  println(matrix.to_json().stringify(indent=2))
+fn print_matrix(matrix : @drift.ReleaseMatrix, markdown : Bool) -> Unit {
+  println(
+    if markdown {
+      matrix.to_markdown()
+    } else {
+      matrix.to_json().stringify(indent=2)
+    },
+  )
   if !matrix.compatible() {
     @env.exit(1)
   }
@@ -46,12 +52,13 @@ fn print_matrix(matrix : @drift.ReleaseMatrix) -> Unit {
 async fn run_release_plan(
   releases : ArrayView[String],
   candidate : String?,
+  markdown : Bool,
 ) -> Unit {
   try {
     let plan = @drift.plan_releases(load_baselines(releases))
     match candidate {
       None => println(plan.cases_json().stringify(indent=2))
-      Some(path) => print_matrix(plan.verify(load_snapshot(path)))
+      Some(path) => print_matrix(plan.verify(load_snapshot(path)), markdown)
     }
   } catch {
     error => {
@@ -122,8 +129,22 @@ async fn load_snapshot(
 
 ///|
 async fn main {
-  let args = @env.args()
-  match args[1:] {
+  let raw = @env.args()
+  let markdown = raw[1:] is ["--markdown", ..]
+  let args = if markdown { raw[2:] } else { raw[1:] }
+  if markdown &&
+    !(args
+    is [
+      "check"
+      | "check-approved"
+      | "check-releases"
+      | "verify-release-plan",
+      ..,
+    ]) {
+    @stdio.stderr.text.write(usage + "\n")
+    @env.exit(2)
+  }
+  match args {
     ["--help" | "-h"] => println(usage)
     ["check-approved", baseline, candidate, approvals] =>
       try {
@@ -132,7 +153,13 @@ async fn main {
           load_snapshot(candidate),
         )
         let review = @drift.apply_approvals(report, load_approvals(approvals))
-        println(review.to_json().stringify(indent=2))
+        println(
+          if markdown {
+            review.to_markdown()
+          } else {
+            review.to_json().stringify(indent=2)
+          },
+        )
         if !review.passes() {
           @env.exit(1)
         }
@@ -142,9 +169,9 @@ async fn main {
           @env.exit(2)
         }
       }
-    ["plan-releases", .. releases] => run_release_plan(releases, None)
+    ["plan-releases", .. releases] => run_release_plan(releases, None, markdown)
     ["verify-release-plan", candidate, .. releases] =>
-      run_release_plan(releases, Some(candidate))
+      run_release_plan(releases, Some(candidate), markdown)
     ["plan-migrations", baseline, rules] =>
       run_migrations(baseline, rules, None)
     ["verify-migrations", baseline, rules, candidate] =>
@@ -155,7 +182,13 @@ async fn main {
           load_snapshot(baseline),
           load_snapshot(candidate),
         )
-        println(report.to_json().stringify(indent=2))
+        println(
+          if markdown {
+            report.to_markdown()
+          } else {
+            report.to_json().stringify(indent=2)
+          },
+        )
         if !report.compatible() {
           @env.exit(1)
         }
@@ -171,6 +204,7 @@ async fn main {
           load_baselines(releases),
           load_snapshot(candidate),
         ),
+        markdown,
       ) catch {
         error => {
           @stdio.stderr.text.write("argv-drift: \{error}\n")

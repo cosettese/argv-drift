@@ -196,7 +196,41 @@ async fn verify(target : String, dir : String) -> Unit {
     fail("expected a supported release regression alongside a passing release")
   }
   let block = run(target, "cmd/argv-drift", ["check", base, other], 1)
+  let markdown = run(
+    target,
+    "cmd/argv-drift",
+    ["--markdown", "check", base, other],
+    1,
+  )
+  assert_true(markdown.stdout().contains("Cases checked: 4"))
+  assert_true(markdown.stdout().contains("Findings: 4"))
+  assert_true(markdown.stdout().contains("## Case 3"))
+  assert_false(markdown.stdout().contains("## Case 4"))
+  let release_review = run(
+    target,
+    "cmd/argv-drift",
+    ["--markdown", "verify-release-plan", other, "v1", retained, "v2", base],
+    1,
+  )
+  assert_true(release_review.stdout().contains("## Release 2"))
+  assert_true(release_review.stdout().contains("**Compatible**"))
+  let bad_format = run(
+    target,
+    "cmd/argv-drift",
+    ["--markdown", "plan-releases", "v1", base],
+    2,
+  )
+  assert_true(bad_format.stdout().is_empty())
   let approvals = "examples/migrations/approvals.json"
+  let approval_review = run(
+    target,
+    "cmd/argv-drift",
+    ["--markdown", "check-approved", base, other, approvals],
+    1,
+  )
+  assert_true(approval_review.stdout().contains("Unapproved findings: 3"))
+  assert_true(approval_review.stdout().contains("## Accepted changes"))
+  assert_true(approval_review.stdout().contains("operations team approved"))
   let review = run(
     target,
     "cmd/argv-drift",
