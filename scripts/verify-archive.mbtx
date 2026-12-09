@@ -1,0 +1,139 @@
+----
+import {
+  "moonbitlang/async@0.22.10/fs",
+  "moonbitlang/async@0.22.10/shell",
+  "moonbitlang/core/env",
+}
+----
+
+///|
+async fn checked(
+  program : String,
+  arguments : Array[String],
+  cwd? : String,
+) -> String {
+  let result = @shell.Cmd(program, arguments, cwd?).output(timeout_ms=180000) catch {
+    error => fail("could not run \{program}: \{error}")
+  }
+  guard result.exit_code() == 0 else {
+    fail(
+      "\{program} \{arguments.join(" ")} failed\n\{result.stdout()}\n\{result.stderr()}",
+    )
+  }
+  result.stdout() + result.stderr()
+}
+
+///|
+fn archive_path(log : String) -> String raise {
+  for line in log.split("\n") {
+    let line = line.trim()
+    if line.has_prefix("Package to ") {
+      let path = line[11:].to_owned()
+      return if path.has_prefix("\\\\?\\") { path[4:].to_owned() } else { path }
+    }
+  }
+  fail("moon package did not report its archive path")
+}
+
+///|
+fn verify_members(listing : String) -> Unit raise {
+  let paths : Map[String, Unit] = Map([])
+  for raw in listing.split("\n") {
+    let path = raw.trim().to_owned().replace_all(old="\\", new="/")
+    if path.is_empty() {
+      continue
+    }
+    guard !path.has_prefix("/") && !path.contains(":") && !paths.contains(path) else {
+      fail("unsafe or duplicate archive entry " + path)
+    }
+    guard path.contains("/") ||
+      (!path.has_suffix(".json") && !path.has_suffix(".zip")) else {
+      fail("unexpected root-level evidence or archive " + path)
+    }
+    for part in path.split("/") {
+      guard ![
+        ".", "..", ".git", ".github", "_build", ".mooncakes", "integration", "moon.work",
+      ].contains(part.to_owned()) else {
+        fail("unexpected archive entry " + path)
+      }
+    }
+    paths[path] = ()
+  }
+  for
+    path in [
+      "moon.mod", "moon.pkg", "pkg.generated.mbti", "LICENSE", "README.md", "SOURCES.md",
+      "CHANGELOG.md", "argparse/pkg.generated.mbti", "cmder/pkg.generated.mbti",
+      "cmd/argv-drift/pkg.generated.mbti", "examples/migrations/cases.json", "examples/migrations/span-rules.json",
+      "examples/migrations/expiring-approvals.json", "scripts/verify-demo.mbtx",
+    ] {
+    guard paths.contains(path) else { fail("missing archive entry " + path) }
+  }
+}
+
+///|
+async fn main {
+  let targets = match @env.args()[1:] {
+    ["portable"] => ["wasm", "wasm-gc", "js"]
+    ["native"] => ["native"]
+    ["all"] => ["wasm", "wasm-gc", "js", "native"]
+    _ => fail("Usage: moon run scripts/verify-archive.mbtx portable|native|all")
+  }
+  let temp = @fs.tmpdir(prefix="argv-drift-archive-")
+  defer @fs.rmdir(temp, recursive=true)
+  let root = @fs.realpath(temp)
+  let archive = archive_path(
+    checked("moon", ["package", "--target-dir", root + "/producer"]),
+  )
+  let windows = @env.get_env_var("OS") == Some("Windows_NT")
+  verify_members(
+    if windows {
+      checked("tar", ["-tf", archive])
+    } else {
+      checked("unzip", ["-Z1", archive])
+    },
+  )
+  let workspace = root + "/workspace"
+  let library = workspace + "/library"
+  let consumer = workspace + "/consumer"
+  @fs.mkdir(workspace)
+  @fs.mkdir(library)
+  @fs.mkdir(consumer)
+  ignore(
+    if windows {
+      checked("tar", ["-xf", archive, "-C", library])
+    } else {
+      checked("unzip", ["-q", archive, "-d", library])
+    },
+  )
+  ignore(
+    checked(
+      "moon",
+      ["run", "--deny-warn", "scripts/verify-demo.mbtx", "wasm"],
+      cwd=library,
+    ),
+  )
+  for file in ["moon.mod", "moon.pkg", "workflow_test.mbt"] {
+    @fs.write_file(
+      consumer + "/" + file,
+      @fs.read_file("integration/consumer/" + file),
+    )
+  }
+  @fs.write_file(
+    workspace + "/moon.work",
+    "members = [\"library\", \"consumer\"]\n",
+  )
+  for target in targets {
+    let log = checked(
+      "moon",
+      [
+        "test", "--package", "cosettese/argv-drift-consumer", "--target", target,
+        "--deny-warn",
+      ],
+      cwd=workspace,
+    )
+    guard log.contains("Total tests: 2, passed: 2, failed: 0.") else {
+      fail("expected both archive consumer tests on \{target}\n\{log}")
+    }
+    println("Archive consumer \{target}: 2 tests passed")
+  }
+}

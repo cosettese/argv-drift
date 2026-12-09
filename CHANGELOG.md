@@ -1,0 +1,15 @@
+# Changelog
+
+## 0.1.0
+
+- Capture real CLI parser observations through the core API, cmder, or
+  MoonBit's standard-library argparse. Repeated capture can detect
+  order-dependent results before a snapshot becomes a baseline.
+- Compare command routes, argument bindings, value sources, and parser
+  outcomes. Reuse one candidate capture across different supported suites.
+- Verify explicit token migrations, including splitting, combining, and
+  removing arguments, against candidate parser evidence.
+- Approve specific changes using exact evidence and a reason, with an
+  optional expiry date evaluated on a supplied policy day.
+- Emit JSON for build gates or grouped Markdown for review. The source
+  archive is verified from a separate consumer workspace.

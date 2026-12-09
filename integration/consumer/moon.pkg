@@ -1,0 +1,7 @@
+import {
+  "cosettese/argv-drift" @drift,
+  "cosettese/argv-drift/argparse" @std_capture,
+  "cosettese/argv-drift/cmder" @cmder_capture,
+  "hustcer/cmder",
+  "moonbitlang/core/argparse" @parser,
+} for "test"

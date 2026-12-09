@@ -38,6 +38,22 @@ bindings. The check prints a JSON report to stdout and exits `0` for matching
 evidence, `1` for a difference, or `2` for invalid or incomparable evidence.
 Errors are written to stderr.
 
+## Package and downstream verification
+
+Build the source archive with `moon package`. To check the archive before
+distribution, run:
+
+```sh
+moon run --deny-warn scripts/verify-archive.mbtx portable
+```
+
+The verifier unpacks the actual archive, runs its migration example, then
+checks that an independent module can use both public parser adapters.
+It uses the system `tar` on Windows and `unzip` on Linux and macOS.
+Use `all` to include native tests, or `native` to check only the native
+consumer on a machine with a supported C toolchain.
+The [changelog](CHANGELOG.md) records the initial version's scope.
+
 ## Add a release check to your CLI
 
 1. Create a case suite from commands your consumers already run. Use the same
