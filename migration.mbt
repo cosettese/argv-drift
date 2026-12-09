@@ -13,6 +13,21 @@ pub(all) struct MigrationRule {
 }
 
 ///|
+/// Replace a nonempty run of original arguments at a zero-based index.
+/// An empty replacement removes the span.
+pub(all) struct TokenSpan {
+  index : Int32
+  expected : Array[String]
+  replacement : Array[String]
+}
+
+///|
+pub(all) struct SpanRule {
+  case_id : String
+  spans : Array[TokenSpan]
+}
+
+///|
 /// A proposed argv and the differences still observed after reparsing it.
 pub struct Migration {
   case_id : String
@@ -41,33 +56,56 @@ pub fn Migration::to_json(self : Migration) -> Json {
 ///|
 fn rewrite_argv(
   input : Case,
-  edits : Array[TokenEdit],
+  edits : Array[TokenSpan],
 ) -> Array[String] raise AuditError {
   let at = "migration \{input.id}/edits"
   guard !edits.is_empty() else {
     raise invalid(at, "at least one edit is required")
   }
-  let touched : Map[Int32, Unit] = Map([])
-  let proposed = input.argv.copy()
-  for edit in edits {
+  let sorted = edits.copy()
+  sorted.sort_by_key(edit => edit.index)
+  let proposed = []
+  let mut cursor = 0
+  for edit in sorted {
     let path = "\{at}/\{edit.index}"
-    guard input.argv.get(edit.index) is Some(token) else {
-      raise invalid(path, "index is outside the original argv")
+    guard !edit.expected.is_empty() else {
+      raise invalid(path, "anchor each edit to a nonempty original span")
     }
-    guard !touched.contains(edit.index) else {
-      raise invalid(path, "multiple edits address this token")
+    guard edit.index >= 0 &&
+      edit.index <= input.argv.length() &&
+      edit.expected.length() <= input.argv.length() - edit.index else {
+      raise invalid(path, "span is outside the original argv")
     }
-    guard token == edit.expected else {
-      raise invalid(path, "expected token does not match the baseline")
+    guard edit.index >= cursor else {
+      raise invalid(path, "spans overlap in the original argv")
     }
-    guard token != edit.replacement else {
-      raise invalid(path, "replacement must change the token")
+    let end = edit.index + edit.expected.length()
+    for offset, token in edit.expected {
+      guard input.argv[edit.index + offset] == token else {
+        raise invalid(path, "expected span does not match the baseline")
+      }
     }
-    guard !edit.replacement.contains("\u0000") else {
-      raise invalid(path, "NUL cannot occur in argv")
+    guard edit.expected != edit.replacement else {
+      raise invalid(path, "replacement must change the span")
     }
-    touched[edit.index] = ()
-    proposed[edit.index] = edit.replacement
+    for token in edit.replacement {
+      guard !token.contains("\u0000") else {
+        raise invalid(path, "NUL cannot occur in argv")
+      }
+    }
+    for token in input.argv[cursor:edit.index] {
+      proposed.push(token)
+    }
+    for token in edit.replacement {
+      proposed.push(token)
+    }
+    cursor = end
+  }
+  for token in input.argv[cursor:] {
+    proposed.push(token)
+  }
+  guard proposed != input.argv else {
+    raise invalid(at, "combined edits leave argv unchanged")
   }
   proposed
 }
@@ -90,6 +128,25 @@ pub fn plan_migrations(
   baseline : Snapshot,
   rules : Array[MigrationRule],
 ) -> MigrationPlan raise AuditError {
+  plan_migration_spans(
+    baseline,
+    rules.map(rule => {
+      case_id: rule.case_id,
+      spans: rule.edits.map(edit => {
+        index: edit.index,
+        expected: [edit.expected],
+        replacement: [edit.replacement],
+      }),
+    }),
+  )
+}
+
+///|
+/// Plan literal span replacements, preserving all other argv tokens.
+pub fn plan_migration_spans(
+  baseline : Snapshot,
+  rules : Array[SpanRule],
+) -> MigrationPlan raise AuditError {
   guard !rules.is_empty() else {
     raise invalid("migrations", "at least one rule is required")
   }
@@ -109,7 +166,7 @@ pub fn plan_migrations(
     guard old.observation is Parsed(..) else {
       raise invalid(at, "baseline case must have parsed")
     }
-    planned[rule.case_id] = rewrite_argv(old.input, rule.edits)
+    planned[rule.case_id] = rewrite_argv(old.input, rule.spans)
   }
   let cases = []
   for old in baseline.rows {
@@ -187,6 +244,13 @@ pub fn migration_rules_from_json(
   text : StringView,
 ) -> Array[MigrationRule] raise AuditError {
   let doc = as_object(read_json(text), "$")
+  read_token_rules(doc)
+}
+
+///|
+fn read_token_rules(
+  doc : Map[String, Json],
+) -> Array[MigrationRule] raise AuditError {
   verify_keys(doc, ["migrations"], "$")
   let rules = []
   for index, item in as_array(required(doc, "migrations", "$"), "$/migrations") {
@@ -194,7 +258,7 @@ pub fn migration_rules_from_json(
     let rule = as_object(item, at)
     verify_keys(rule, ["case_id", "edits"], at)
     let case_id = as_text(required(rule, "case_id", at), at + "/case_id")
-    let edits = []
+    let edits : Array[TokenEdit] = []
     for offset, item in as_array(required(rule, "edits", at), at + "/edits") {
       let at = at + "/edits/\{offset}"
       let edit = as_object(item, at)
@@ -215,4 +279,48 @@ pub fn migration_rules_from_json(
     rules.push({ case_id, edits, })
   }
   rules
+}
+
+///|
+/// Plan a JSON rule document with one-token edits or anchored span edits.
+pub fn plan_migrations_from_json(
+  baseline : Snapshot,
+  text : StringView,
+) -> MigrationPlan raise AuditError {
+  let doc = as_object(read_json(text), "$")
+  if doc.contains("migrations") {
+    return plan_migrations(baseline, read_token_rules(doc))
+  }
+  verify_keys(doc, ["span_migrations"], "$")
+  let rules : Array[SpanRule] = []
+  for
+    index, item in as_array(
+      required(doc, "span_migrations", "$"),
+      "$/span_migrations",
+    ) {
+    let at = "$/span_migrations/\{index}"
+    let rule = as_object(item, at)
+    verify_keys(rule, ["case_id", "spans"], at)
+    let case_id = as_text(required(rule, "case_id", at), at + "/case_id")
+    let spans : Array[TokenSpan] = []
+    for ordinal, item in as_array(required(rule, "spans", at), at + "/spans") {
+      let at = at + "/spans/\{ordinal}"
+      let span = as_object(item, at)
+      verify_keys(span, ["index", "expected", "replacement"], at)
+      guard read_integer(required(span, "index", at), at + "/index")
+        is Some(index) else {
+        raise invalid(at + "/index", "expected a zero-based token index")
+      }
+      spans.push({
+        index,
+        expected: text_array(required(span, "expected", at), at + "/expected"),
+        replacement: text_array(
+          required(span, "replacement", at),
+          at + "/replacement",
+        ),
+      })
+    }
+    rules.push({ case_id, spans, })
+  }
+  plan_migration_spans(baseline, rules)
 }

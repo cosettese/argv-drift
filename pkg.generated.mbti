@@ -23,7 +23,11 @@ pub fn compare_releases(Array[ReleaseBaseline], Snapshot) -> ReleaseMatrix raise
 
 pub fn migration_rules_from_json(StringView) -> Array[MigrationRule] raise AuditError
 
+pub fn plan_migration_spans(Snapshot, Array[SpanRule]) -> MigrationPlan raise AuditError
+
 pub fn plan_migrations(Snapshot, Array[MigrationRule]) -> MigrationPlan raise AuditError
+
+pub fn plan_migrations_from_json(Snapshot, StringView) -> MigrationPlan raise AuditError
 
 pub fn plan_releases(Array[ReleaseBaseline]) -> ReleasePlan raise AuditError
 
@@ -163,10 +167,21 @@ pub(all) enum Source {
   Override
 }
 
+pub(all) struct SpanRule {
+  case_id : String
+  spans : Array[TokenSpan]
+}
+
 pub(all) struct TokenEdit {
   index : Int32
   expected : String
   replacement : String
+}
+
+pub(all) struct TokenSpan {
+  index : Int32
+  expected : Array[String]
+  replacement : Array[String]
 }
 
 // Type aliases

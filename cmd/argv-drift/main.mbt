@@ -62,12 +62,16 @@ async fn run_release_plan(
 }
 
 ///|
-async fn load_rules(
+async fn load_migration_plan(
+  baseline : @drift.Snapshot,
   path : String,
-) -> Array[@drift.MigrationRule] raise @drift.AuditError {
+) -> @drift.MigrationPlan raise @drift.AuditError {
   try {
     let bytes = @fs.read_binary(path)
-    @drift.migration_rules_from_json(@utf8.decode(bytes[:], ignore_bom=true))
+    @drift.plan_migrations_from_json(
+      baseline,
+      @utf8.decode(bytes[:], ignore_bom=true),
+    )
   } catch {
     error => raise @drift.AuditError::Invalid(at=path, reason="\{error}")
   }
@@ -80,10 +84,7 @@ async fn run_migrations(
   candidate : String?,
 ) -> Unit {
   try {
-    let plan = @drift.plan_migrations(
-      load_snapshot(baseline),
-      load_rules(rules),
-    )
+    let plan = load_migration_plan(load_snapshot(baseline), rules)
     match candidate {
       None => println(plan.cases_json().stringify(indent=2))
       Some(path) => {

@@ -1,0 +1,14 @@
+{
+  "cases": [
+    {
+      "id": "deploy/apply-five",
+      "argv": ["db", "migrate", "up", "-s", "5"],
+      "fields": ["steps", "max-attempts"]
+    },
+    {
+      "id": "deploy/rollback-one",
+      "argv": ["db", "migrate", "down", "--steps=1"],
+      "fields": ["steps"]
+    }
+  ]
+}

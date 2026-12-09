@@ -159,8 +159,8 @@ moon run --target wasm examples/migrations -- suggest baseline.json examples/mig
 The report verifies that replacing the reassigned `-s` with `--steps` still
 applies five migrations. The candidate rejects the proposed `--preview` spelling,
 so the example returns exit `1` and retains the parser diagnostic. Only literal
-one-token replacements are supported. See [SOURCES.md](SOURCES.md) for
-dependencies and sample provenance.
+one-token replacements are supported by this adapter entry point. See
+[SOURCES.md](SOURCES.md) for dependencies and sample provenance.
 
 ### Verify migrations from separate build jobs
 
@@ -179,6 +179,16 @@ The gate returns `1` for an unverified migration. Missing cases, extra cases,
 and changes to the planned argv or observed fields return `2`. Embedded
 callers use `plan_migrations`, `MigrationPlan::cases_json` and
 `MigrationPlan::verify` for the same workflow.
+
+For split or joined options, use a `span_migrations` rule document such as
+[span-rules.json](examples/migrations/span-rules.json). It uses the same
+planning and verification commands with
+[span-cases.json](examples/migrations/span-cases.json) as the baseline suite.
+Each span has a zero-based original index, a nonempty array of expected
+tokens, and a replacement array. An empty replacement removes the span.
+To add tokens next to an existing argument, include that argument in the
+expected span and keep it in the replacement. Overlapping, out-of-range, or
+stale spans are rejected. No shell parsing is involved.
 
 ## Use MoonBit's standard-library argparse
 

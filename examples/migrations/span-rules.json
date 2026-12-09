@@ -1,0 +1,12 @@
+{
+  "span_migrations": [
+    {
+      "case_id": "deploy/apply-five",
+      "spans": [{"index": 3, "expected": ["-s", "5"], "replacement": ["--steps=5"]}]
+    },
+    {
+      "case_id": "deploy/rollback-one",
+      "spans": [{"index": 3, "expected": ["--steps=1"], "replacement": ["--steps", "1"]}]
+    }
+  ]
+}

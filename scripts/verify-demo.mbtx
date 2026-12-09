@@ -39,7 +39,53 @@ async fn verify(target : String, dir : String) -> Unit {
   let other = dir + "/candidate.json"
   let planned = dir + "/planned.json"
   let retained = dir + "/retained.json"
+  let span_baseline = dir + "/span-baseline.json"
   snapshot(target, "baseline", base)
+  let span_fixture = run(
+    target,
+    "examples/migrations",
+    ["baseline", "examples/migrations/span-cases.json"],
+    0,
+  )
+  @fs.write_file(span_baseline, span_fixture.stdout())
+  let span_rules = "examples/migrations/span-rules.json"
+  let span_plan = run(
+    target,
+    "cmd/argv-drift",
+    ["plan-migrations", span_baseline, span_rules],
+    0,
+  )
+  @fs.write_file(planned, span_plan.stdout())
+  let span_candidate = run(
+    target,
+    "examples/migrations",
+    ["regressed", planned],
+    0,
+  )
+  @fs.write_file(other, span_candidate.stdout())
+  let span_check = run(
+    target,
+    "cmd/argv-drift",
+    ["verify-migrations", span_baseline, span_rules, other],
+    0,
+  )
+  guard @json.parse(span_check.stdout())
+    is [
+      {
+        "verified": True,
+        "candidate_argv": Array([.., String("--steps=5")]),
+        ..
+      },
+      {
+        "verified": True,
+        "candidate_argv": Array([.., String("--steps"), String("1")]),
+        ..
+      },
+    ] else {
+    fail(
+      "expected both token counts to change while parser behavior is preserved",
+    )
+  }
   let recipe = "examples/migrations/rules.json"
   let plan = run(target, "cmd/argv-drift", ["plan-migrations", base, recipe], 0)
   @fs.write_file(planned, plan.stdout())
@@ -252,6 +298,7 @@ async fn main {
     @fs.remove(dir + "/candidate.json", allow_missing=true)
     @fs.remove(dir + "/planned.json", allow_missing=true)
     @fs.remove(dir + "/retained.json", allow_missing=true)
+    @fs.remove(dir + "/span-baseline.json", allow_missing=true)
     @fs.rmdir(dir)
   }
   verify(target, dir)
