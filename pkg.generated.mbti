@@ -7,6 +7,10 @@ import {
 }
 
 // Values
+pub fn apply_approvals(Report, Array[Approval]) -> ApprovalReview raise AuditError
+
+pub fn approvals_from_json(StringView) -> Array[Approval] raise AuditError
+
 pub fn audit_migrations(Snapshot, Array[MigrationRule], (ArrayView[String], ArrayView[String]) -> Observation raise) -> Array[Migration] raise
 
 pub fn capture(Array[Case], (ArrayView[String], ArrayView[String]) -> Observation raise) -> Snapshot raise
@@ -31,6 +35,21 @@ pub(all) suberror AuditError {
 pub impl Show for AuditError
 
 // Types and methods
+pub struct Approval {
+  reason : String
+  // private fields
+}
+pub fn Approval::for_finding(Finding, String) -> Self
+pub fn Approval::to_json(Self) -> @json.Json
+
+pub struct ApprovalReview {
+  checked_cases : Int32
+  accepted : Array[Approval]
+  unapproved : Array[Finding]
+}
+pub fn ApprovalReview::passes(Self) -> Bool
+pub fn ApprovalReview::to_json(Self) -> @json.Json
+
 #derive(Eq, @debug.Debug)
 pub(all) struct Binding {
   name : String

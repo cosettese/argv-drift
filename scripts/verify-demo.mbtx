@@ -150,6 +150,40 @@ async fn verify(target : String, dir : String) -> Unit {
     fail("expected a supported release regression alongside a passing release")
   }
   let block = run(target, "cmd/argv-drift", ["check", base, other], 1)
+  let approvals = "examples/migrations/approvals.json"
+  let review = run(
+    target,
+    "cmd/argv-drift",
+    ["check-approved", base, other, approvals],
+    1,
+  )
+  guard @json.parse(review.stdout())
+    is {
+      "passes": False,
+      "accepted": Array(
+        [
+          {
+            "finding": {
+              "case_id": String("operations/rollback-one-migration"),
+              ..
+            },
+            ..
+          },
+        ],
+      ),
+      "unapproved": Array(pending),
+      ..
+    } &&
+    pending.length() == 3 else {
+    fail("expected one accepted change and three still-blocking changes")
+  }
+  let stale = run(
+    target,
+    "cmd/argv-drift",
+    ["check-approved", base, base, approvals],
+    2,
+  )
+  assert_true(stale.stderr().contains("no current finding"))
   guard @json.parse(block.stdout())
     is { "compatible": False, "findings": Array(findings), .. } &&
     findings.length() == 4 else {

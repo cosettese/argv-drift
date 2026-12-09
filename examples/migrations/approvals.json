@@ -1,0 +1,15 @@
+{
+  "approvals": [
+    {
+      "reason": "The operations team approved increasing the default rollback count after updating the runbook.",
+      "finding": {
+        "case_id": "operations/rollback-one-migration",
+        "argv": ["db", "migrate", "down"],
+        "kind": "binding_changed",
+        "field": "steps",
+        "before": {"name": "steps", "kind": "integer", "value": 1, "source": "default"},
+        "after": {"name": "steps", "kind": "integer", "value": 2, "source": "default"}
+      }
+    }
+  ]
+}

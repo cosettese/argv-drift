@@ -1,5 +1,17 @@
 ///|
-let usage = "Usage: argv-drift check <baseline.json> <candidate.json>\n       argv-drift check-releases <candidate.json> <release> <baseline.json> ...\n       argv-drift plan-releases <release> <baseline.json> ...\n       argv-drift verify-release-plan <candidate.json> <release> <baseline.json> ...\n       argv-drift plan-migrations <baseline.json> <rules.json>\n       argv-drift verify-migrations <baseline.json> <rules.json> <candidate.json>"
+let usage = "Usage: argv-drift check <baseline.json> <candidate.json>\n       argv-drift check-approved <baseline.json> <candidate.json> <approvals.json>\n       argv-drift check-releases <candidate.json> <release> <baseline.json> ...\n       argv-drift plan-releases <release> <baseline.json> ...\n       argv-drift verify-release-plan <candidate.json> <release> <baseline.json> ...\n       argv-drift plan-migrations <baseline.json> <rules.json>\n       argv-drift verify-migrations <baseline.json> <rules.json> <candidate.json>"
+
+///|
+async fn load_approvals(
+  path : String,
+) -> Array[@drift.Approval] raise @drift.AuditError {
+  try {
+    let bytes = @fs.read_binary(path)
+    @drift.approvals_from_json(@utf8.decode(bytes[:], ignore_bom=true))
+  } catch {
+    error => raise @drift.AuditError::Invalid(at=path, reason="\{error}")
+  }
+}
 
 ///|
 async fn load_baselines(
@@ -112,6 +124,23 @@ async fn main {
   let args = @env.args()
   match args[1:] {
     ["--help" | "-h"] => println(usage)
+    ["check-approved", baseline, candidate, approvals] =>
+      try {
+        let report = @drift.compare(
+          load_snapshot(baseline),
+          load_snapshot(candidate),
+        )
+        let review = @drift.apply_approvals(report, load_approvals(approvals))
+        println(review.to_json().stringify(indent=2))
+        if !review.passes() {
+          @env.exit(1)
+        }
+      } catch {
+        error => {
+          @stdio.stderr.text.write("argv-drift: \{error}\n")
+          @env.exit(2)
+        }
+      }
     ["plan-releases", .. releases] => run_release_plan(releases, None)
     ["verify-release-plan", candidate, .. releases] =>
       run_release_plan(releases, Some(candidate))

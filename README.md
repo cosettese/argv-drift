@@ -105,6 +105,23 @@ case ID requires identical literal argv even when the observed fields differ.
 Use `plan_releases`, `ReleasePlan::cases_json`, and `ReleasePlan::verify` to
 embed this workflow.
 
+## Review an intentional change
+
+Run `check` and review its findings. Copy a change the team has explicitly
+accepted into an `approvals.json` entry with a nonempty `reason` and the
+complete `finding` object. Keep that file in review alongside the change.
+
+```sh
+moon run --target wasm cmd/argv-drift -- check-approved baseline.json candidate.json examples/migrations/approvals.json
+```
+
+The example accepts the documented rollback default change and keeps three
+unapproved findings. Exit `0` means every finding is approved. Exit `1`
+means a finding remains. Stale, duplicate or altered approval evidence
+returns `2`. An approval is tied to the exact invocation, kind, field, and
+before/after evidence. In an embedded gate use `apply_approvals` on the
+original comparison report and retain both reports.
+
 ## Evidence and compatibility scope
 
 - Snapshots store the original invocation, the observable field set, and a
