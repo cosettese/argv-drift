@@ -229,6 +229,21 @@ async fn verify(target : String, dir : String) -> Unit {
   )
   assert_true(bad_format.stdout().is_empty())
   let approvals = "examples/migrations/approvals.json"
+  let expiring = "examples/migrations/expiring-approvals.json"
+  let last_day = run(
+    target,
+    "cmd/argv-drift",
+    ["check-approved", base, other, expiring, "--as-of", "2027-01-31"],
+    1,
+  )
+  assert_true(last_day.stdout().contains("2027-01-31"))
+  let expired = run(
+    target,
+    "cmd/argv-drift",
+    ["check-approved", base, other, expiring, "--as-of", "2027-02-01"],
+    2,
+  )
+  assert_true(expired.stderr().contains("expired on 2027-01-31"))
   let approval_review = run(
     target,
     "cmd/argv-drift",

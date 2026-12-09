@@ -2,17 +2,35 @@
 /// The exact evidence of one deliberately accepted change, with its rationale.
 pub struct Approval {
   reason : String
+  expires_on : String?
   priv finding : Json
 }
 
 ///|
 pub fn Approval::for_finding(finding : Finding, reason : String) -> Approval {
-  { reason, finding: finding.to_json(), }
+  { reason, expires_on: None, finding: finding.to_json(), }
+}
+
+///|
+/// Set an inclusive, Gregorian policy date in YYYY-MM-DD form.
+pub fn Approval::with_expiry(
+  self : Approval,
+  expires_on : String,
+) -> Approval raise AuditError {
+  validate_approval_date(expires_on, "expires_on")
+  { ..self, expires_on: Some(expires_on), }
 }
 
 ///|
 pub fn Approval::to_json(self : Approval) -> Json {
-  { "reason": Json::string(self.reason), "finding": self.finding }
+  let fields : Map[String, Json] = {
+    "reason": Json::string(self.reason),
+    "finding": self.finding,
+  }
+  if self.expires_on is Some(date) {
+    fields["expires_on"] = Json::string(date)
+  }
+  Json::object(fields)
 }
 
 ///|
@@ -98,14 +116,22 @@ pub fn approvals_from_json(
   for index, item in as_array(required(doc, "approvals", "$"), "$/approvals") {
     let at = "$/approvals/\{index}"
     let fields = as_object(item, at)
-    verify_keys(fields, ["reason", "finding"], at)
+    let expires_on = if fields.get("expires_on") is Some(value) {
+      verify_keys(fields, ["reason", "finding", "expires_on"], at)
+      let date = as_text(value, at + "/expires_on")
+      validate_approval_date(date, at + "/expires_on")
+      Some(date)
+    } else {
+      verify_keys(fields, ["reason", "finding"], at)
+      None
+    }
     let reason = as_text(required(fields, "reason", at), at + "/reason")
     guard !reason.trim().is_empty() else {
       raise invalid(at + "/reason", "supply a reason for the approval")
     }
     let finding = required(fields, "finding", at)
     ignore(finding_identity(finding, at + "/finding"))
-    approvals.push({ reason, finding, })
+    approvals.push({ reason, finding, expires_on, })
   }
   approvals
 }
@@ -117,6 +143,27 @@ pub fn apply_approvals(
   report : Report,
   approvals : Array[Approval],
 ) -> ApprovalReview raise AuditError {
+  apply_approval_policy(report, approvals, None)
+}
+
+///|
+/// Apply approvals on a specific policy date. Approvals remain valid through
+/// the stated expiry date. The caller supplies the day for reproducible runs.
+pub fn apply_approvals_on(
+  report : Report,
+  approvals : Array[Approval],
+  as_of : String,
+) -> ApprovalReview raise AuditError {
+  validate_approval_date(as_of, "as_of")
+  apply_approval_policy(report, approvals, Some(as_of))
+}
+
+///|
+fn apply_approval_policy(
+  report : Report,
+  approvals : Array[Approval],
+  as_of : String?,
+) -> ApprovalReview raise AuditError {
   let requested : Map[String, Approval] = Map([])
   let identities = []
   for index, approval in approvals {
@@ -125,6 +172,14 @@ pub fn apply_approvals(
       raise invalid(at, "supply a reason for the approval")
     }
     let identity = finding_identity(approval.finding, at)
+    if approval.expires_on is Some(expiry) {
+      guard as_of is Some(day) else {
+        raise invalid(at, "expiring approvals require an explicit policy date")
+      }
+      guard day <= expiry else {
+        raise invalid(at, "approval for " + identity + " expired on " + expiry)
+      }
+    }
     guard !requested.contains(identity) else {
       raise invalid(at, "duplicate approval for " + identity)
     }

@@ -9,6 +9,8 @@ import {
 // Values
 pub fn apply_approvals(Report, Array[Approval]) -> ApprovalReview raise AuditError
 
+pub fn apply_approvals_on(Report, Array[Approval], String) -> ApprovalReview raise AuditError
+
 pub fn approvals_from_json(StringView) -> Array[Approval] raise AuditError
 
 pub fn audit_migrations(Snapshot, Array[MigrationRule], (ArrayView[String], ArrayView[String]) -> Observation raise) -> Array[Migration] raise
@@ -43,10 +45,12 @@ pub impl Show for AuditError
 // Types and methods
 pub struct Approval {
   reason : String
+  expires_on : String?
   // private fields
 }
 pub fn Approval::for_finding(Finding, String) -> Self
 pub fn Approval::to_json(Self) -> @json.Json
+pub fn Approval::with_expiry(Self, String) -> Self raise AuditError
 
 pub struct ApprovalReview {
   checked_cases : Int32

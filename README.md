@@ -122,6 +122,18 @@ returns `2`. An approval is tied to the exact invocation, kind, field, and
 before/after evidence. In an embedded gate use `apply_approvals` on the
 original comparison report and retain both reports.
 
+For a temporary exception add an `expires_on` date to the approval and pass
+`--as-of YYYY-MM-DD` to the gate. The approval is valid through that date
+and blocks the gate afterward. A missing policy date also blocks when an
+expiring entry is present. Keep the comparison date explicit in CI so saved
+evidence can be replayed under the same policy.
+
+```sh
+moon run --target wasm cmd/argv-drift -- check-approved baseline.json candidate.json examples/migrations/expiring-approvals.json --as-of 2027-01-31
+```
+
+Embedded callers use `Approval::with_expiry` and `apply_approvals_on`.
+
 ## Read results in a pull request or runbook
 
 Put `--markdown` before `check`, `check-approved`, `check-releases` or
