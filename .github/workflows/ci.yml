@@ -23,7 +23,7 @@ jobs:
           node-version: '22'
       - uses: ilammy/msvc-dev-cmd@a102174a2b586eec2ea151a69e6fd14404a8ce7c # v1.13.0
         if: runner.os == 'Windows'
-      - uses: hustcer/setup-moonbit@9199da0ab63ea0c0bab1dc15f03d76e17ed4f75f # v1.22
+      - uses: hustcer/setup-moonbit@31d563abde3bedd3ea78c9c53d4c02fa76e71178 # v1.27
       - run: moon version --all
       - run: moon update
       - run: moon fmt --check

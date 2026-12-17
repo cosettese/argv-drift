@@ -11,7 +11,7 @@ Project code is licensed under Apache-2.0. The license text comes from the
 | [moonbitlang/x 0.5.7](https://mooncakes.io/docs/moonbitlang/x@0.5.7) | Runtime dependency. The evidence code calls its SHA-256 and hex encoding functions. | Apache-2.0 |
 | [moonbitlang/async 0.22.10](https://mooncakes.io/docs/moonbitlang/async@0.22.10) | Subprocess and file handling for the verification scripts and the release gate runner. | Apache-2.0 |
 | [actions/checkout](https://github.com/actions/checkout), [actions/upload-artifact](https://github.com/actions/upload-artifact), [actions/download-artifact](https://github.com/actions/download-artifact) | GitHub Actions dependencies for separate source checkouts and evidence transfer. | MIT |
-| [setup-moonbit v1.22](https://github.com/hustcer/setup-moonbit/tree/v1.22) | Installs the MoonBit toolchain in GitHub Actions. | MIT |
+| [setup-moonbit v1.27](https://github.com/hustcer/setup-moonbit/tree/v1.27) | Installs the MoonBit toolchain in GitHub Actions. | MIT |
 | [BatchContour distribution verifier](https://github.com/cosettese/batchcontour/blob/8633ebe6b08b7f613e6ea153a38ebba0ff702e15/scripts/verify-distribution.mbtx) | The archive check adapts its temporary workspace, path checks, and platform-specific archive commands. | Apache-2.0 |
 
 The regression tests use project-authored inputs. The compatibility algorithm

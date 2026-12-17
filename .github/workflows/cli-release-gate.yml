@@ -85,7 +85,7 @@ jobs:
             echo "baseline-ref must be a refs/tags/ ref or a full commit SHA" >&2
             exit 2
           fi
-      - uses: hustcer/setup-moonbit@9199da0ab63ea0c0bab1dc15f03d76e17ed4f75f # v1.22
+      - uses: hustcer/setup-moonbit@31d563abde3bedd3ea78c9c53d4c02fa76e71178 # v1.27
       - run: moon update
       - name: Capture baseline parser behavior
         working-directory: gate
@@ -140,7 +140,7 @@ jobs:
           artifact-ids: ${{ needs.baseline.outputs.artifact }}
           path: baseline
           merge-multiple: true
-      - uses: hustcer/setup-moonbit@9199da0ab63ea0c0bab1dc15f03d76e17ed4f75f # v1.22
+      - uses: hustcer/setup-moonbit@31d563abde3bedd3ea78c9c53d4c02fa76e71178 # v1.27
       - run: moon update
       - name: Capture candidate parser behavior
         working-directory: gate
@@ -191,7 +191,7 @@ jobs:
           artifact-ids: ${{ needs.candidate.outputs.artifact }}
           path: candidate
           merge-multiple: true
-      - uses: hustcer/setup-moonbit@9199da0ab63ea0c0bab1dc15f03d76e17ed4f75f # v1.22
+      - uses: hustcer/setup-moonbit@31d563abde3bedd3ea78c9c53d4c02fa76e71178 # v1.27
       - run: moon update
       - name: Verify and compare capture evidence
         working-directory: gate
