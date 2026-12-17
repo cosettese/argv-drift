@@ -253,7 +253,12 @@ fn read_observation(value : Json, at : String) -> Observation raise AuditError {
 /// Read version 1 evidence. Unknown fields, duplicate keys and incomplete rows
 /// are rejected with a location.
 pub fn Snapshot::from_json(text : StringView) -> Snapshot raise AuditError {
-  let doc = as_object(read_json(text), "$")
+  read_snapshot(read_json(text))
+}
+
+///|
+fn read_snapshot(value : Json) -> Snapshot raise AuditError {
+  let doc = as_object(value, "$")
   verify_keys(doc, ["format", "cases"], "$")
   guard required(doc, "format", "$") is String("argv-drift/snapshot-v1") else {
     raise invalid("$/format", "expected argv-drift/snapshot-v1")

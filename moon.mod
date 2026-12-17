@@ -14,4 +14,5 @@ description = "Compare how two CLI releases resolve the same downstream command-
 
 import {
   "hustcer/cmder@0.6.1",
+  "moonbitlang/x@0.5.7",
 }

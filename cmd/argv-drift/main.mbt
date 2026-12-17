@@ -1,5 +1,5 @@
 ///|
-let usage = "Usage: argv-drift [--markdown] check <baseline.json> <candidate.json>\n       argv-drift [--markdown] check-approved <baseline.json> <candidate.json> <approvals.json> [--as-of YYYY-MM-DD]\n       argv-drift [--markdown] check-releases <candidate.json> <release> <baseline.json> ...\n       argv-drift plan-releases <release> <baseline.json> ...\n       argv-drift [--markdown] verify-release-plan <candidate.json> <release> <baseline.json> ...\n       argv-drift plan-migrations <baseline.json> <rules.json>\n       argv-drift verify-migrations <baseline.json> <rules.json> <candidate.json>"
+let usage = "Usage: argv-drift [--markdown] check <baseline.json> <candidate.json>\n       argv-drift attach-identity <snapshot.json> <tool> <revision> <collector>\n       argv-drift [--markdown] check-evidence <baseline.json> <candidate.json> <tool> <baseline-revision> <candidate-revision> <collector> <cases.json>\n       argv-drift [--markdown] check-approved <baseline.json> <candidate.json> <approvals.json> [--as-of YYYY-MM-DD]\n       argv-drift [--markdown] check-releases <candidate.json> <release> <baseline.json> ...\n       argv-drift plan-releases <release> <baseline.json> ...\n       argv-drift [--markdown] verify-release-plan <candidate.json> <release> <baseline.json> ...\n       argv-drift plan-migrations <baseline.json> <rules.json>\n       argv-drift verify-migrations <baseline.json> <rules.json> <candidate.json>"
 
 ///|
 async fn load_approvals(
@@ -136,6 +136,7 @@ async fn main {
     !(args
     is [
       "check"
+      | "check-evidence"
       | "check-approved"
       | "check-releases"
       | "verify-release-plan",
@@ -146,6 +147,30 @@ async fn main {
   }
   match args {
     ["--help" | "-h"] => println(usage)
+    ["attach-identity", snapshot, tool, revision, collector] =>
+      attach_identity(snapshot, { tool, revision, collector, })
+    [
+      "check-evidence",
+      baseline,
+      candidate,
+      tool,
+      baseline_revision,
+      candidate_revision,
+      collector,
+      suite,
+    ] =>
+      check_evidence(
+        {
+          baseline,
+          candidate,
+          tool,
+          baseline_revision,
+          candidate_revision,
+          collector,
+          suite,
+        },
+        markdown,
+      )
     ["check-approved", baseline, candidate, approvals, .. date] =>
       try {
         let report = @drift.compare(

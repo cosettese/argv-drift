@@ -35,6 +35,10 @@ pub fn plan_migrations_from_json(Snapshot, StringView) -> MigrationPlan raise Au
 
 pub fn plan_releases(Array[ReleaseBaseline]) -> ReleasePlan raise AuditError
 
+pub fn suite_sha256(Array[Case]) -> String raise AuditError
+
+pub fn verify_evidence(Evidence, Evidence, EvidenceExpectation) -> EvidenceReview raise AuditError
+
 // Errors
 #derive(@debug.Debug)
 pub(all) suberror AuditError {
@@ -78,6 +82,12 @@ pub(all) enum BindingValue {
   Positionals(Array[String])
 }
 
+pub(all) struct CaptureIdentity {
+  tool : String
+  revision : String
+  collector : String
+}
+
 #derive(Eq, @debug.Debug)
 pub(all) struct Case {
   id : String
@@ -92,6 +102,32 @@ pub(all) enum ChangeKind {
   RouteChanged
   BindingChanged
 }
+
+pub struct Evidence {
+  identity : CaptureIdentity
+  suite_sha256 : String
+  snapshot : Snapshot
+}
+pub fn Evidence::attach(Snapshot, CaptureIdentity) -> Self raise AuditError
+pub fn Evidence::from_json(StringView) -> Self raise AuditError
+pub fn Evidence::to_json(Self) -> @json.Json
+
+pub(all) struct EvidenceExpectation {
+  tool : String
+  baseline_revision : String
+  candidate_revision : String
+  collector : String
+  suite_sha256 : String
+}
+
+pub struct EvidenceReview {
+  baseline : CaptureIdentity
+  candidate : CaptureIdentity
+  suite_sha256 : String
+  report : Report
+}
+pub fn EvidenceReview::to_json(Self) -> @json.Json
+pub fn EvidenceReview::to_markdown(Self) -> String
 
 #derive(@debug.Debug)
 pub struct Finding {
