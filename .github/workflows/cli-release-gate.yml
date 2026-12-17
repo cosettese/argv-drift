@@ -1,0 +1,213 @@
+name: CLI release compatibility
+
+on:
+  workflow_call:
+    inputs:
+      gate-revision:
+        description: Full commit SHA for the public argv-drift gate checkout
+        required: true
+        type: string
+      baseline-ref:
+        description: Trusted release tag (refs/tags/...) or full commit SHA in the caller repository
+        required: true
+        type: string
+      candidate-revision:
+        description: Full commit SHA to capture, usually the PR head
+        required: true
+        type: string
+      suite-path:
+        description: Case suite path relative to the baseline repository
+        required: true
+        type: string
+      capture-package:
+        description: MoonBit main package path relative to each checkout
+        required: true
+        type: string
+      tool:
+        description: Stable identifier of the CLI being compared
+        required: true
+        type: string
+      collector:
+        description: Stable identifier of the observation schema and capture adapter
+        required: true
+        type: string
+      baseline-profile:
+        description: Optional single argument passed before the case suite path
+        type: string
+        default: ''
+      candidate-profile:
+        description: Optional single argument passed before the case suite path
+        type: string
+        default: ''
+      artifact-prefix:
+        description: Use a distinct prefix for each call in the same run
+        type: string
+        default: argv-drift
+
+permissions:
+  contents: read
+
+jobs:
+  baseline:
+    name: Capture release baseline
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      revision: ${{ steps.source.outputs.commit }}
+      artifact: ${{ steps.evidence.outputs.artifact-id }}
+    steps:
+      - name: Check out the pinned gate
+        id: gate
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: cosettese/argv-drift
+          ref: ${{ inputs.gate-revision }}
+          path: gate
+          persist-credentials: false
+      - name: Verify gate checkout
+        env:
+          EXPECTED: ${{ inputs.gate-revision }}
+          ACTUAL: ${{ steps.gate.outputs.commit }}
+        run: test -n "$ACTUAL" && test "$EXPECTED" = "$ACTUAL"
+      - name: Check out the CLI source
+        id: source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ inputs.baseline-ref }}
+          path: source
+          persist-credentials: false
+      - name: Verify baseline ref
+        env:
+          BASELINE_REF: ${{ inputs.baseline-ref }}
+          RESOLVED_REVISION: ${{ steps.source.outputs.commit }}
+        run: |
+          if [[ "$BASELINE_REF" != refs/tags/* && "$BASELINE_REF" != "$RESOLVED_REVISION" ]]; then
+            echo "baseline-ref must be a refs/tags/ ref or a full commit SHA" >&2
+            exit 2
+          fi
+      - uses: hustcer/setup-moonbit@9199da0ab63ea0c0bab1dc15f03d76e17ed4f75f # v1.22
+      - run: moon update
+      - name: Capture baseline parser behavior
+        working-directory: gate
+        env:
+          CASE_SUITE: ${{ inputs.suite-path }}
+          CAPTURE_PACKAGE: ${{ inputs.capture-package }}
+          PROFILE: ${{ inputs.baseline-profile }}
+          TOOL: ${{ inputs.tool }}
+          REVISION: ${{ steps.source.outputs.commit }}
+          COLLECTOR: ${{ inputs.collector }}
+        run: >-
+          moon run --deny-warn scripts/release-gate.mbtx baseline
+          ../source "$CASE_SUITE" "../baseline" "$CAPTURE_PACKAGE" "$PROFILE"
+          "$TOOL" "$REVISION" "$COLLECTOR"
+      - id: evidence
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ${{ inputs.artifact-prefix }}-${{ github.run_attempt }}-baseline
+          path: baseline/
+          if-no-files-found: error
+
+  candidate:
+    name: Capture release candidate
+    needs: baseline
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      artifact: ${{ steps.evidence.outputs.artifact-id }}
+    steps:
+      - name: Check out the pinned gate
+        id: gate
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: cosettese/argv-drift
+          ref: ${{ inputs.gate-revision }}
+          path: gate
+          persist-credentials: false
+      - name: Verify gate checkout
+        env:
+          EXPECTED: ${{ inputs.gate-revision }}
+          ACTUAL: ${{ steps.gate.outputs.commit }}
+        run: test -n "$ACTUAL" && test "$EXPECTED" = "$ACTUAL"
+      - name: Check out the CLI source
+        id: source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ inputs.candidate-revision }}
+          path: source
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          artifact-ids: ${{ needs.baseline.outputs.artifact }}
+          path: baseline
+          merge-multiple: true
+      - uses: hustcer/setup-moonbit@9199da0ab63ea0c0bab1dc15f03d76e17ed4f75f # v1.22
+      - run: moon update
+      - name: Capture candidate parser behavior
+        working-directory: gate
+        env:
+          CASE_SUITE: ../baseline/cases.json
+          CAPTURE_PACKAGE: ${{ inputs.capture-package }}
+          PROFILE: ${{ inputs.candidate-profile }}
+          TOOL: ${{ inputs.tool }}
+          REVISION: ${{ inputs.candidate-revision }}
+          COLLECTOR: ${{ inputs.collector }}
+        run: >-
+          moon run --deny-warn scripts/release-gate.mbtx candidate
+          ../source "$CASE_SUITE" "../candidate" "$CAPTURE_PACKAGE" "$PROFILE"
+          "$TOOL" "$REVISION" "$COLLECTOR"
+      - id: evidence
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ${{ inputs.artifact-prefix }}-${{ github.run_attempt }}-candidate
+          path: candidate/evidence.json
+          if-no-files-found: error
+
+  review:
+    name: Review CLI compatibility
+    needs: [baseline, candidate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the pinned gate
+        id: gate
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: cosettese/argv-drift
+          ref: ${{ inputs.gate-revision }}
+          path: gate
+          persist-credentials: false
+      - name: Verify gate checkout
+        env:
+          EXPECTED: ${{ inputs.gate-revision }}
+          ACTUAL: ${{ steps.gate.outputs.commit }}
+        run: test -n "$ACTUAL" && test "$EXPECTED" = "$ACTUAL"
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          artifact-ids: ${{ needs.baseline.outputs.artifact }}
+          path: baseline
+          merge-multiple: true
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          artifact-ids: ${{ needs.candidate.outputs.artifact }}
+          path: candidate
+          merge-multiple: true
+      - uses: hustcer/setup-moonbit@9199da0ab63ea0c0bab1dc15f03d76e17ed4f75f # v1.22
+      - run: moon update
+      - name: Verify and compare capture evidence
+        working-directory: gate
+        env:
+          TOOL: ${{ inputs.tool }}
+          BASE_REVISION: ${{ needs.baseline.outputs.revision }}
+          CANDIDATE_REVISION: ${{ inputs.candidate-revision }}
+          COLLECTOR: ${{ inputs.collector }}
+        run: >-
+          moon run --deny-warn scripts/release-gate.mbtx review
+          ../baseline/evidence.json ../candidate/evidence.json ../baseline/cases.json
+          ../review "$TOOL" "$BASE_REVISION" "$CANDIDATE_REVISION"
+          "$COLLECTOR" "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: ${{ !cancelled() && (success() || failure()) }}
+        with:
+          name: ${{ inputs.artifact-prefix }}-${{ github.run_attempt }}-review
+          path: review/
+          if-no-files-found: ignore

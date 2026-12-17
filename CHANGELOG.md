@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Verify the CLI identifier, source revision, collector identifier, and
+  canonical case-suite SHA-256 before comparing evidence.
+- Run independent release and candidate captures through a reusable GitHub
+  Actions workflow, with a Markdown summary and downloadable JSON report.
+
 ## 0.1.0
 
 - Capture real CLI parser observations through the core API, cmder, or

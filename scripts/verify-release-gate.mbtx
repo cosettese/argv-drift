@@ -1,0 +1,204 @@
+----
+import {
+  "moonbitlang/async@0.22.10/fs",
+  "moonbitlang/async@0.22.10/shell",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+let baseline_revision = "d376a756ae002c65605ccb554acb848a6c1801cb"
+
+///|
+let candidate_revision = "590fb0cb0a06194f1a1e0bb7b1e47da610897372"
+
+///|
+async fn checked(
+  program : String,
+  args : Array[String],
+  expected : Int32,
+) -> @shell.Output {
+  let result = @shell.Cmd(program, args).output(timeout_ms=300000)
+  assert_eq(result.exit_code(), expected, msg=result.stdout() + result.stderr())
+  result
+}
+
+///|
+async fn gate(args : Array[String], expected : Int32) -> @shell.Output {
+  checked(
+    "moon",
+    ["run", "--deny-warn", "scripts/release-gate.mbtx", ..args],
+    expected,
+  )
+}
+
+///|
+async fn capture(
+  role : String,
+  checkout : String,
+  suite : String,
+  output : String,
+  profile : String,
+  revision : String,
+  expected : Int32,
+) -> @shell.Output {
+  gate(
+    [
+      role, checkout, suite, output, "examples/migrations", profile, "db-migrate-demo",
+      revision, "cmder-migrations-v1",
+    ],
+    expected,
+  )
+}
+
+///|
+async fn review(
+  root : String,
+  candidate : String,
+  name : String,
+  collector : String,
+  expected : Int32,
+) -> Json {
+  let output = root + "/" + name
+  let summary = root + "/" + name + "-summary.md"
+  ignore(
+    gate(
+      [
+        "review",
+        root + "/baseline/evidence.json",
+        candidate + "/evidence.json",
+        root + "/baseline/cases.json",
+        output,
+        "db-migrate-demo",
+        baseline_revision,
+        candidate_revision,
+        collector,
+        summary,
+      ],
+      expected,
+    ),
+  )
+  assert_eq(
+    @fs.read_file(summary).text(),
+    @fs.read_file(output + "/review.md").text(),
+  )
+  @json.parse(@fs.read_file(output + "/report.json").text())
+}
+
+///|
+async fn main {
+  let temp = @fs.tmpdir(prefix="argv-drift-release-gate")
+  defer @fs.rmdir(temp, recursive=true)
+  let root = @fs.realpath(temp)
+  let source = root + "/source"
+  // The tag is confined to the temporary clone.
+  ignore(
+    checked(
+      "git",
+      ["clone", "--quiet", "--local", "--no-hardlinks", ".", source],
+      0,
+    ),
+  )
+  ignore(
+    checked(
+      "git",
+      ["-C", source, "tag", "argv-drift-gate-demo", baseline_revision],
+      0,
+    ),
+  )
+  ignore(
+    checked(
+      "git",
+      [
+        "-C", source, "checkout", "--quiet", "--detach", "refs/tags/argv-drift-gate-demo",
+      ],
+      0,
+    ),
+  )
+  let baseline = root + "/baseline"
+  ignore(
+    capture(
+      "baseline", source, "examples/migrations/cases.json", baseline, "baseline",
+      baseline_revision, 0,
+    ),
+  )
+  let suite = baseline + "/cases.json"
+  let wrong_source = capture(
+    "candidate",
+    source,
+    suite,
+    root + "/wrong-source",
+    "regressed",
+    candidate_revision,
+    1,
+  )
+  assert_true(
+    (wrong_source.stdout() + wrong_source.stderr()).contains(
+      "source checkout does not match",
+    ),
+  )
+
+  ignore(
+    checked(
+      "git",
+      ["-C", source, "checkout", "--quiet", "--detach", candidate_revision],
+      0,
+    ),
+  )
+  let regressed = root + "/regressed"
+  ignore(
+    capture(
+      "candidate", source, suite, regressed, "regressed", candidate_revision, 0,
+    ),
+  )
+  let failed = review(root, regressed, "blocked", "cmder-migrations-v1", 1)
+  guard failed
+    is {
+      "evidence": {
+        "baseline": { "revision": String(old), .. },
+        "candidate": { "revision": String(new_revision), .. },
+        "suite_sha256": String(digest),
+        ..
+      },
+      "report": { "compatible": False, "findings": Array(findings), .. },
+      ..
+    } else {
+    fail("expected a regression report with checked capture identities")
+  }
+  assert_eq(old, baseline_revision)
+  assert_eq(new_revision, candidate_revision)
+  assert_eq(digest.length(), 64)
+  assert_eq(findings.length(), 4)
+
+  let invalid = review(root, regressed, "invalid", "other-collector", 2)
+  guard invalid is { "error": String(error), .. } else {
+    fail("expected a provenance diagnostic without a compatibility report")
+  }
+  assert_true(error.contains("baseline/identity/collector"))
+
+  let missing = review(
+    root,
+    root + "/missing",
+    "missing-evidence",
+    "cmder-migrations-v1",
+    2,
+  )
+  guard missing is { "error": String(error), .. } else {
+    fail("expected a diagnostic for a missing candidate artifact")
+  }
+  assert_true(error.contains("missing/evidence.json"))
+
+  let fixed = root + "/fixed"
+  ignore(
+    capture(
+      "candidate", source, suite, fixed, "compatible", candidate_revision, 0,
+    ),
+  )
+  guard review(root, fixed, "passed", "cmder-migrations-v1", 0)
+    is { "report": { "compatible": True, "findings": [], .. }, .. } else {
+    fail("expected the corrected parser profile to pass")
+  }
+  println(
+    "Verified a tagged baseline, an exact candidate commit, four regressions, evidence rejection, and recovery.",
+  )
+}

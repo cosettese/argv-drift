@@ -1,0 +1,190 @@
+----
+import {
+  "moonbitlang/async@0.22.10/fs",
+  "moonbitlang/async@0.22.10/shell",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+fn source_path(relative : String) -> String raise {
+  guard !relative.is_empty() &&
+    !relative.contains(":") &&
+    !relative.contains("\\") &&
+    !relative.has_prefix("-") &&
+    relative.split("/").all(part => !["", ".", ".."].contains(part.to_owned())) else {
+    fail("expected a repository-relative path: \{relative}")
+  }
+  relative
+}
+
+///|
+async fn moon_run(
+  repo : String,
+  capture_package : String,
+  args : Array[String],
+) -> @shell.Output {
+  @shell.Cmd(
+    "moon",
+    ["run", "--deny-warn", "--target", "wasm", capture_package, "--", ..args],
+    cwd=repo,
+  ).output(timeout_ms=180000)
+}
+
+///|
+async fn capture(
+  source : String,
+  role : String,
+  suite : String,
+  output : String,
+  capture_package : String,
+  profile : String,
+  tool : String,
+  revision : String,
+  collector : String,
+) -> Unit {
+  let gate = @fs.realpath(".")
+  let source = @fs.realpath(source)
+  let actual = @shell.Cmd("git", ["rev-parse", "HEAD"], cwd=source).output(
+    timeout_ms=15000,
+  )
+  guard actual.exit_code() == 0 && actual.stdout().trim() == revision else {
+    fail("source checkout does not match the expected commit \{revision}")
+  }
+  let capture_package = if capture_package == "." {
+    "."
+  } else {
+    source_path(capture_package)
+  }
+  let suite_path = if role == "baseline" {
+    source + "/" + source_path(suite)
+  } else {
+    suite
+  }
+  let cases = @fs.read_file(suite_path)
+  @fs.mkdir(output)
+  let output = @fs.realpath(output)
+  if role == "baseline" {
+    @fs.write_file(output + "/cases.json", cases)
+  }
+  let temp = @fs.tmpdir(prefix="argv-drift-capture")
+  defer @fs.rmdir(temp, recursive=true)
+  let copy = @fs.realpath(temp) + "/cases.json"
+  @fs.write_file(copy, cases)
+  let args = if profile.is_empty() { [copy] } else { [profile, copy] }
+  let captured = moon_run(source, capture_package, args)
+  guard captured.exit_code() == 0 else {
+    fail(
+      "\{role} collector exited \{captured.exit_code()}; reproduce with moon run on the source checkout and the gate case suite",
+    )
+  }
+  let snapshot = temp + "/snapshot.json"
+  @fs.write_file(snapshot, captured.stdout())
+  let result = moon_run(gate, "cmd/argv-drift", [
+    "attach-identity",
+    @fs.realpath(snapshot),
+    tool,
+    revision,
+    collector,
+  ])
+  guard result.exit_code() == 0 else {
+    fail(
+      "\{role} collector did not produce a valid argv-drift snapshot: \{result.stderr().trim()}",
+    )
+  }
+  @fs.write_file(output + "/evidence.json", result.stdout())
+}
+
+///|
+async fn review(
+  baseline : String,
+  candidate : String,
+  suite : String,
+  output : String,
+  tool : String,
+  baseline_revision : String,
+  candidate_revision : String,
+  collector : String,
+  summary : String,
+) -> Int32 {
+  let gate = @fs.realpath(".")
+  let args = [
+    "check-evidence", baseline, candidate, tool, baseline_revision, candidate_revision,
+    collector, suite,
+  ]
+  let result = moon_run(gate, "cmd/argv-drift", args)
+  let status = result.exit_code()
+  @fs.mkdir(output)
+  let markdown = if status == 0 || status == 1 {
+    let rendered = moon_run(gate, "cmd/argv-drift", ["--markdown", ..args])
+    guard rendered.exit_code() == status else {
+      fail("Markdown report disagrees with the JSON review")
+    }
+    @fs.write_file(output + "/report.json", result.stdout())
+    rendered.stdout()
+  } else {
+    let error = result.stderr().trim().to_owned()
+    @fs.write_file(
+      output + "/report.json",
+      ({ "error": Json::string(error) } : Json).stringify(indent=2) + "\n",
+    )
+    "# Release compatibility\n\nEvidence rejected. See report.json in the review artifact for the diagnostic.\n"
+  }
+  @fs.write_file(output + "/review.md", markdown)
+  if !summary.is_empty() {
+    let summary_content = if @utf8.encode(markdown).length() <= 1_048_576 {
+      markdown
+    } else {
+      "# Release compatibility\n\nDownload the review artifact for the full Markdown and JSON reports.\n"
+    }
+    @fs.write_file(summary, summary_content)
+  }
+  status
+}
+
+///|
+async fn main {
+  match @env.args()[1:] {
+    [
+      "baseline"
+      | "candidate" as role,
+      source,
+      suite,
+      output,
+      capture_package,
+      profile,
+      tool,
+      revision,
+      collector,
+    ] =>
+      capture(
+        source, role, suite, output, capture_package, profile, tool, revision, collector,
+      )
+    [
+      "review",
+      baseline,
+      candidate,
+      suite,
+      output,
+      tool,
+      baseline_revision,
+      candidate_revision,
+      collector,
+      summary,
+    ] => {
+      let status = review(
+        baseline, candidate, suite, output, tool, baseline_revision, candidate_revision,
+        collector, summary,
+      )
+      if status != 0 {
+        @env.exit(if status == 1 { 1 } else { 2 })
+      }
+    }
+    _ =>
+      fail(
+        "Usage: release-gate.mbtx baseline|candidate <checkout> <suite> <new-output-dir> <capture-package> <profile-or-empty> <tool> <revision> <collector>\n       release-gate.mbtx review <baseline-evidence> <candidate-evidence> <suite> <new-output-dir> <tool> <baseline-revision> <candidate-revision> <collector> <summary-or-empty>",
+      )
+  }
+}

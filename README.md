@@ -38,6 +38,13 @@ bindings. The check prints a JSON report to stdout and exits `0` for matching
 evidence, `1` for a difference, or `2` for invalid or incomparable evidence.
 Errors are written to stderr.
 
+## Run a release gate in GitHub Actions
+
+Run the same capture package at a trusted release tag and at the candidate
+commit. The reusable workflow records the exact revisions, checks both captures
+against the release's case suite, and publishes a Markdown job summary plus a
+JSON artifact. See the [release gate setup and local walkthrough](docs/release-gate.md).
+
 ## Package and downstream verification
 
 Build the source archive with `moon package`. To check the archive before

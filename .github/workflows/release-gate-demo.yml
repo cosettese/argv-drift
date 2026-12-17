@@ -1,0 +1,28 @@
+name: Demo CLI release gate
+run-name: CLI release gate (${{ inputs.candidate-profile }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      candidate-profile:
+        description: Choose the behavior to verify
+        type: choice
+        options: [compatible, regressed]
+        default: compatible
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    uses: ./.github/workflows/cli-release-gate.yml
+    with:
+      gate-revision: ${{ github.sha }}
+      baseline-ref: 590fb0cb0a06194f1a1e0bb7b1e47da610897372
+      candidate-revision: ${{ github.sha }}
+      suite-path: examples/migrations/cases.json
+      capture-package: examples/migrations
+      tool: db-migrate-demo
+      collector: cmder-migrations-v1
+      baseline-profile: baseline
+      candidate-profile: ${{ inputs.candidate-profile }}
