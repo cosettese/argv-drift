@@ -114,6 +114,24 @@ returns a structured `Observation`. `Snapshot::from_json` validates previously
 captured evidence. `compare` returns a structured `Report` for embedding and
 `Report::to_json` provides the CI representation.
 
+## Find holes in a capture suite
+
+```sh
+moon run --target wasm cmd/argv-drift -- check-coverage baseline.json examples/migrations/coverage.json
+```
+
+The example covers 6 of 8 goals. It never supplies `max-attempts` explicitly
+or combines `steps` with `dry-run` in the same invocation. An empty witness
+list identifies each gap. The command exits 1 for missing goals, 0 for full
+coverage and 2 for invalid inputs. Only successful parses count. A field
+must have source `argv` for an explicit or combination goal. Default goals
+require source `default`. Help, rejections and out-of-scope routes are listed
+separately. Declare all four keys on each route, including empty arrays.
+
+Use `analyze_coverage(snapshot, targets)` with explicit route goals or
+`@capture.coverage_targets(app, pairwise=true)` for a cmder application.
+Pairwise checks are optional because some flags may be mutually exclusive.
+
 ## Check every supported release
 
 When users upgrade from multiple versions, keep a snapshot for each supported

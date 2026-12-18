@@ -7,6 +7,8 @@ import {
 }
 
 // Values
+pub fn analyze_coverage(Snapshot, Array[CoverageTarget]) -> CoverageReport raise AuditError
+
 pub fn apply_approvals(Report, Array[Approval]) -> ApprovalReview raise AuditError
 
 pub fn apply_approvals_on(Report, Array[Approval], String) -> ApprovalReview raise AuditError
@@ -26,6 +28,8 @@ pub fn cases_from_json(StringView) -> Array[Case] raise AuditError
 pub fn compare(Snapshot, Snapshot) -> Report raise AuditError
 
 pub fn compare_releases(Array[ReleaseBaseline], Snapshot) -> ReleaseMatrix raise AuditError
+
+pub fn coverage_targets_from_json(StringView) -> Array[CoverageTarget] raise AuditError
 
 pub fn migration_rules_from_json(StringView) -> Array[MigrationRule] raise AuditError
 
@@ -103,6 +107,37 @@ pub(all) enum ChangeKind {
   RejectionChanged
   RouteChanged
   BindingChanged
+}
+
+pub struct CoverageGoal {
+  route : Array[String]
+  kind : CoverageKind
+  fields : Array[String]
+  witnesses : Array[String]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum CoverageKind {
+  Command
+  ExplicitField
+  DefaultUsed
+  Combination
+}
+
+pub struct CoverageReport {
+  checked_cases : Int32
+  non_parsed : Array[String]
+  outside_routes : Array[String]
+  goals : Array[CoverageGoal]
+}
+pub fn CoverageReport::missing(Self) -> Array[CoverageGoal]
+pub fn CoverageReport::to_json(Self) -> @json.Json
+
+pub(all) struct CoverageTarget {
+  route : Array[String]
+  fields : Array[String]
+  defaults : Array[String]
+  together : Array[Array[String]]
 }
 
 pub struct Evidence {

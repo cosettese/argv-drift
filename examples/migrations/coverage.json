@@ -1,0 +1,16 @@
+{
+  "routes": [
+    {
+      "route": ["db", "migrate", "up"],
+      "fields": ["steps", "dry-run", "max-attempts"],
+      "defaults": [],
+      "together": [["steps", "dry-run"]]
+    },
+    {
+      "route": ["db", "migrate", "down"],
+      "fields": ["steps"],
+      "defaults": ["steps"],
+      "together": []
+    }
+  ]
+}
