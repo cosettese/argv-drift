@@ -40,7 +40,11 @@ async fn attach_identity(
 }
 
 ///|
-async fn check_evidence(input : EvidenceInputs, markdown : Bool) -> Unit {
+async fn check_evidence(
+  input : EvidenceInputs,
+  markdown : Bool,
+  policy : ArrayView[String],
+) -> Unit {
   try {
     let baseline = evidence_input(input.baseline, text => {
       @drift.Evidence::from_json(text)
@@ -58,6 +62,34 @@ async fn check_evidence(input : EvidenceInputs, markdown : Bool) -> Unit {
       collector: input.collector,
       suite_sha256: suite,
     })
+    match policy {
+      [] => ()
+      ["--approval-draft"] if !markdown => {
+        println(review.approval_draft().stringify(indent=2))
+        return
+      }
+      ["--approvals", path, "--as-of", day] => {
+        let decision = evidence_input(path, text => {
+          review.check_approvals(text, as_of=day)
+        })
+        println(
+          if markdown {
+            decision.to_markdown()
+          } else {
+            decision.to_json().stringify(indent=2)
+          },
+        )
+        if !decision.passes() {
+          @env.exit(1)
+        }
+        return
+      }
+      _ =>
+        raise @drift.AuditError::Invalid(
+          at="check-evidence",
+          reason="use --approval-draft for JSON or --approvals <file> --as-of YYYY-MM-DD",
+        )
+    }
     println(
       if markdown {
         review.to_markdown()

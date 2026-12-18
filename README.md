@@ -145,6 +145,11 @@ embed this workflow.
 
 ## Review an intentional change
 
+For identified releases use [contextual approvals](docs/release-gate.md#approve-a-change-in-context).
+They check the baseline revision, suite, route and complete observations
+alongside each accepted change. The plain snapshot workflow below checks
+individual findings only.
+
 Run `check` and review its findings. Copy a change the team has explicitly
 accepted into an `approvals.json` entry with a nonempty `reason` and the
 complete `finding` object. Keep that file in review alongside the change.

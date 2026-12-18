@@ -116,3 +116,28 @@ ordered by ID, and fields sorted within each case. Argument order and literal
 values remain significant. The review recalculates the digest from each
 snapshot and from the independently provided case suite. Unknown or duplicate
 JSON keys and malformed inputs are rejected.
+
+## Approve a change in context
+
+Use the evidence files and identifiers from the previous example.
+
+```sh
+moon run --target wasm cmd/argv-drift -- check-evidence old-evidence.json new-evidence.json "$TOOL" "$OLD_SHA" "$NEW_SHA" "$COLLECTOR" cases.json --approval-draft > review.json
+```
+
+Keep only the entries you reviewed, supply a nonblank `reason` on each,
+and optionally add `expires_on` in YYYY-MM-DD form. Leave the baseline,
+digest, finding and context intact. The draft itself exits 0 when written.
+Run the gate with the reviewed file and an explicit policy day.
+
+```sh
+moon run --target wasm cmd/argv-drift -- check-evidence old-evidence.json new-evidence.json "$TOOL" "$OLD_SHA" "$NEW_SHA" "$COLLECTOR" cases.json --approvals review.json --as-of 2027-01-30
+```
+
+A verified candidate rebuild can reuse a decision when its case is identical.
+A different baseline identity, changed suite or any change to that case's
+observations invalidates the decision, even if the approved field is unchanged.
+Unapproved changes in other cases still block with status 1. Stale contexts,
+expired decisions and legacy documents exit 2. Use `EvidenceReview::approval_draft`
+and `EvidenceReview::check_approvals` in a library. The reusable workflow
+uses strict comparison by default.

@@ -110,7 +110,12 @@ fn same_evidence(expected : Json, actual : Json) -> Bool {
 pub fn approvals_from_json(
   text : StringView,
 ) -> Array[Approval] raise AuditError {
-  let doc = as_object(read_json(text), "$")
+  read_approvals(read_json(text))
+}
+
+///|
+fn read_approvals(value : Json) -> Array[Approval] raise AuditError {
+  let doc = as_object(value, "$")
   verify_keys(doc, ["approvals"], "$")
   let approvals = []
   for index, item in as_array(required(doc, "approvals", "$"), "$/approvals") {

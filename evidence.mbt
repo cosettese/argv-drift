@@ -26,6 +26,8 @@ pub(all) struct EvidenceExpectation {
 
 ///|
 pub struct EvidenceReview {
+  priv original : Snapshot
+  priv proposed : Snapshot
   baseline : CaptureIdentity
   candidate : CaptureIdentity
   suite_sha256 : String
@@ -194,6 +196,8 @@ pub fn verify_evidence(
     )
   }
   {
+    original: baseline.snapshot,
+    proposed: candidate.snapshot,
     baseline: baseline.identity,
     candidate: candidate.identity,
     suite_sha256: expected.suite_sha256,

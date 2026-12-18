@@ -127,7 +127,10 @@ pub struct EvidenceReview {
   candidate : CaptureIdentity
   suite_sha256 : String
   report : Report
+  // private fields
 }
+pub fn EvidenceReview::approval_draft(Self) -> @json.Json raise AuditError
+pub fn EvidenceReview::check_approvals(Self, StringView, as_of~ : String) -> ApprovalReview raise AuditError
 pub fn EvidenceReview::to_json(Self) -> @json.Json
 pub fn EvidenceReview::to_markdown(Self) -> String
 
