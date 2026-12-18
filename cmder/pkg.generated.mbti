@@ -16,6 +16,8 @@ pub fn capture_stable(@hustcer/cmder.CliApp, Array[@argv-drift.Case], passes? : 
 
 pub fn coverage_targets(@hustcer/cmder.CliApp, pairwise? : Bool) -> Array[@argv-drift.CoverageTarget] raise @argv-drift.AuditError
 
+pub fn minimize_regression(@hustcer/cmder.CliApp, @hustcer/cmder.CliApp, @argv-drift.Case, @argv-drift.Finding, budget? : Int32) -> @argv-drift.Reduction raise
+
 // Errors
 
 // Types and methods

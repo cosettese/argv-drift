@@ -117,6 +117,24 @@ pub fn audit_migrations(
 }
 
 ///|
+/// Reduce a finding using parse-only replays of both applications.
+pub fn minimize_regression(
+  baseline : @cli.CliApp,
+  candidate : @cli.CliApp,
+  input : @drift.Case,
+  target : @drift.Finding,
+  budget~ : Int32 = 256,
+) -> @drift.Reduction raise {
+  @drift.minimize_regression(
+    input,
+    target,
+    (argv, fields) => observe(baseline, argv, fields),
+    (argv, fields) => observe(candidate, argv, fields),
+    budget~,
+  )
+}
+
+///|
 fn observe(
   app : @cli.CliApp,
   argv : ArrayView[String],

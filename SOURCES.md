@@ -14,5 +14,11 @@ Project code is licensed under Apache-2.0. The license text comes from the
 | [setup-moonbit v1.27](https://github.com/hustcer/setup-moonbit/tree/v1.27) | Installs the MoonBit toolchain in GitHub Actions. | MIT |
 | [BatchContour distribution verifier](https://github.com/cosettese/batchcontour/blob/8633ebe6b08b7f613e6ea153a38ebba0ff702e15/scripts/verify-distribution.mbtx) | The archive check adapts its temporary workspace, path checks, and platform-specific archive commands. | Apache-2.0 |
 
+The reducer draws on the deletion principle in Zeller and Hildebrandt,
+[Simplifying and Isolating Failure-Inducing Input](https://www.st.cs.uni-saarland.de/papers/tse2002/)
+(IEEE Transactions on Software Engineering, 2002). Conceptual reference only.
+No paper text, source code or fixtures are redistributed. The sliding-window
+search and CLI evidence checks are implemented here.
+
 The regression tests use project-authored inputs. The compatibility algorithm
 and evidence schema are implemented in this repository.

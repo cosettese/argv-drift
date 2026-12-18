@@ -35,6 +35,8 @@ pub fn coverage_targets_from_json(StringView) -> Array[CoverageTarget] raise Aud
 
 pub fn migration_rules_from_json(StringView) -> Array[MigrationRule] raise AuditError
 
+pub fn minimize_regression(Case, Finding, (ArrayView[String], ArrayView[String]) -> Observation raise, (ArrayView[String], ArrayView[String]) -> Observation raise, budget? : Int32) -> Reduction raise
+
 pub fn plan_migration_spans(Snapshot, Array[SpanRule]) -> MigrationPlan raise AuditError
 
 pub fn plan_migrations(Snapshot, Array[MigrationRule]) -> MigrationPlan raise AuditError
@@ -208,6 +210,15 @@ pub(all) enum Observation {
   Help
   Version
 }
+
+pub struct Reduction {
+  reduced : Case
+  kept_indices : Array[Int32]
+  attempts : Int32
+  complete : Bool
+  report : Report
+}
+pub fn Reduction::to_json(Self) -> @json.Json
 
 pub(all) struct ReleaseBaseline {
   release : String

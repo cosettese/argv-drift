@@ -39,6 +39,31 @@ fn migration_cli(profile : String) -> @cli.CliApp raise @cli.CliError {
 async fn main {
   let argv = @env.args()
   match argv[1:] {
+    ["minimize", path, id] =>
+      try {
+        let cases = @drift.cases_from_json(
+          @utf8.decode(@fs.read_binary(path)[:], ignore_bom=true),
+        )
+        let old = migration_cli("baseline")
+        let new = migration_cli("regressed")
+        guard cases.filter(c => c.id == id) is [input] else {
+          fail("unknown case id: " + id)
+        }
+        let changes = @drift.compare(
+          @capture.capture(old, [input]),
+          @capture.capture(new, [input]),
+        )
+        guard changes.findings.filter(f => f.kind == OutcomeChanged) is [target] else {
+          fail("select a case with an outcome change")
+        }
+        let result = @capture.minimize_regression(old, new, input, target)
+        println(result.to_json().stringify(indent=2))
+      } catch {
+        error => {
+          @stdio.stderr.text.write("migration demo: \{error}\n")
+          @env.exit(2)
+        }
+      }
     ["boundaries"] =>
       try {
         let cases = @capture.boundary_cases(migration_cli("baseline"))
@@ -96,7 +121,7 @@ async fn main {
       }
     _ => {
       @stdio.stderr.text.write(
-        "Usage: <baseline|compatible|regressed|stable> <cases.json>\n       boundaries\n       suggest <baseline.json> <rules.json>\n",
+        "Usage: <baseline|compatible|regressed|stable> <cases.json>\n       boundaries\n       minimize <cases.json> <case-id>\n       suggest <baseline.json> <rules.json>\n",
       )
       @env.exit(2)
     }

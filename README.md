@@ -153,6 +153,30 @@ and the end-of-options marker. Some deliberately fail parsing. Keep real
 workflows alongside these probes because generated values cannot infer
 domain constraints or exhaust every combination.
 
+### Reduce a failing command
+
+```sh
+moon run --target wasm examples/migrations -- minimize examples/migrations/reduce.json preview
+```
+
+This example selects an outcome change and reduces eight tokens to
+`db migrate up --dry-run`. The returned `suite` can be replayed as a cases
+file. Retain the original for release checks. `kept_indices` maps tokens
+back to zero-based positions, even when values repeat.
+
+Use `@capture.minimize_regression(old, new, input, finding)` for cmder or
+`@drift.minimize_regression(input, finding, old_observer, new_observer)`
+for deterministic, side-effect-free callbacks. Each attempt runs both
+parsers. Initial evidence must match exactly. Deletions preserve parsed
+routes, rejection codes and messages, and both values of a targeted binding.
+For an outcome change, other bindings can change, including which remaining
+value a flag consumes. Inspect the returned report before adopting a case.
+
+A complete result admits no further single-token deletion under these
+checks. Global shortest length is not guaranteed. The default budget of 256
+pairs includes the initial replay. Exhaustion returns the last verified case
+with `complete: false`. Observer errors abort the search.
+
 ## Check every supported release
 
 When users upgrade from multiple versions, keep a snapshot for each supported

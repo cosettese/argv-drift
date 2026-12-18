@@ -1,0 +1,9 @@
+{
+  "cases": [
+    {
+      "id": "preview",
+      "argv": ["db", "migrate", "up", "--steps", "5", "--max-attempts", "3", "--dry-run"],
+      "fields": ["steps", "max-attempts", "dry-run"]
+    }
+  ]
+}
