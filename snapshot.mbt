@@ -139,6 +139,25 @@ fn read_case(fields : Map[String, Json], at : String) -> Case raise AuditError {
 }
 
 ///|
+fn case_document(cases : Array[Case]) -> Json {
+  {
+    "cases": Json::array(
+      cases.map(input => {
+        "id": Json::string(input.id),
+        "argv": @json.to_json(input.argv),
+        "fields": @json.to_json(input.fields),
+      }),
+    ),
+  }
+}
+
+///|
+/// Validate and serialize a case suite in the same order used for capture.
+pub fn cases_to_json(cases : Array[Case]) -> Json raise AuditError {
+  case_document(validate_cases(cases))
+}
+
+///|
 /// Read a reusable JSON case suite with strict validation.
 pub fn cases_from_json(text : StringView) -> Array[Case] raise AuditError {
   let doc = as_object(read_json(text), "$")

@@ -25,6 +25,8 @@ pub fn capture_stable(Array[Case], (ArrayView[String], ArrayView[String]) -> Obs
 
 pub fn cases_from_json(StringView) -> Array[Case] raise AuditError
 
+pub fn cases_to_json(Array[Case]) -> @json.Json raise AuditError
+
 pub fn compare(Snapshot, Snapshot) -> Report raise AuditError
 
 pub fn compare_releases(Array[ReleaseBaseline], Snapshot) -> ReleaseMatrix raise AuditError

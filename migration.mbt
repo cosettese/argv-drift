@@ -180,15 +180,7 @@ pub fn plan_migration_spans(
 ///|
 /// Export the exact rewritten case suite for capture on a separate build.
 pub fn MigrationPlan::cases_json(self : MigrationPlan) -> Json {
-  {
-    "cases": Json::array(
-      self.cases.map(item => {
-        "id": Json::string(item.rewritten.id),
-        "argv": @json.to_json(item.rewritten.argv),
-        "fields": @json.to_json(item.rewritten.fields),
-      }),
-    ),
-  }
+  case_document(self.cases.map(item => item.rewritten))
 }
 
 ///|

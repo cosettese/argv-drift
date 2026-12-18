@@ -132,6 +132,27 @@ Use `analyze_coverage(snapshot, targets)` with explicit route goals or
 `@capture.coverage_targets(app, pairwise=true)` for a cmder application.
 Pairwise checks are optional because some flags may be mutually exclusive.
 
+### Generate boundary cases from cmder
+
+Freeze the baseline declarations once and replay exactly the same file:
+
+```sh
+moon run --target wasm examples/migrations -- boundaries > generated.json
+moon run --target wasm examples/migrations -- baseline generated.json > old.json
+moon run --target wasm examples/migrations -- regressed generated.json > new.json
+moon run --target wasm cmd/argv-drift -- check-coverage old.json examples/migrations/coverage.json
+moon run --target wasm cmd/argv-drift -- check old.json new.json
+```
+
+The 62 probes cover all eight example goals. The last command intentionally
+exits 1 with 29 findings. Use `@capture.boundary_cases(app, limit=1000)`
+and `@drift.cases_to_json(cases)` in your own project. The limit counts unique
+argv arrays and exceeding it fails the whole operation. Probes include short
+options, repeated flags, missing and empty values, Int32 edges, positionals
+and the end-of-options marker. Some deliberately fail parsing. Keep real
+workflows alongside these probes because generated values cannot infer
+domain constraints or exhaust every combination.
+
 ## Check every supported release
 
 When users upgrade from multiple versions, keep a snapshot for each supported

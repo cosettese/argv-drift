@@ -39,6 +39,16 @@ fn migration_cli(profile : String) -> @cli.CliApp raise @cli.CliError {
 async fn main {
   let argv = @env.args()
   match argv[1:] {
+    ["boundaries"] =>
+      try {
+        let cases = @capture.boundary_cases(migration_cli("baseline"))
+        println(@drift.cases_to_json(cases).stringify(indent=2))
+      } catch {
+        error => {
+          @stdio.stderr.text.write("migration demo: \{error}\n")
+          @env.exit(2)
+        }
+      }
     ["suggest", baseline_path, rules_path] =>
       try {
         let baseline = @drift.Snapshot::from_json(
@@ -86,7 +96,7 @@ async fn main {
       }
     _ => {
       @stdio.stderr.text.write(
-        "Usage: <baseline|compatible|regressed|stable> <cases.json>\n       suggest <baseline.json> <rules.json>\n",
+        "Usage: <baseline|compatible|regressed|stable> <cases.json>\n       boundaries\n       suggest <baseline.json> <rules.json>\n",
       )
       @env.exit(2)
     }

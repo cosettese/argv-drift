@@ -48,15 +48,7 @@ pub fn plan_releases(
 ///|
 /// Export the required capture suite in canonical order.
 pub fn ReleasePlan::cases_json(self : ReleasePlan) -> Json {
-  {
-    "cases": Json::array(
-      self.suite.map(input => {
-        "id": Json::string(input.id),
-        "argv": @json.to_json(input.argv),
-        "fields": @json.to_json(input.fields),
-      }),
-    ),
-  }
+  case_document(self.suite)
 }
 
 ///|
