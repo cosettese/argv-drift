@@ -13,6 +13,8 @@ pub fn apply_approvals_on(Report, Array[Approval], String) -> ApprovalReview rai
 
 pub fn approvals_from_json(StringView) -> Array[Approval] raise AuditError
 
+pub fn assess_risk(Report, threshold? : RiskLevel) -> RiskReport
+
 pub fn audit_migrations(Snapshot, Array[MigrationRule], (ArrayView[String], ArrayView[String]) -> Observation raise) -> Array[Migration] raise
 
 pub fn capture(Array[Case], (ArrayView[String], ArrayView[String]) -> Observation raise) -> Snapshot raise
@@ -197,6 +199,40 @@ pub struct Report {
 pub fn Report::compatible(Self) -> Bool
 pub fn Report::to_json(Self) -> @json.Json
 pub fn Report::to_markdown(Self) -> String
+
+pub struct RiskItem {
+  finding : Finding
+  level : RiskLevel
+  reason : RiskReason
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum RiskLevel {
+  Review
+  High
+  Critical
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum RiskReason {
+  CommandRejected
+  OutcomeTransition
+  RejectionCode
+  RouteRedirect
+  PossibleRebinding
+  TypeChange
+  DefaultChange
+  SourceChange
+  ValueChange
+}
+
+pub struct RiskReport {
+  checked_cases : Int32
+  threshold : RiskLevel
+  items : Array[RiskItem]
+}
+pub fn RiskReport::passes(Self) -> Bool
+pub fn RiskReport::to_json(Self) -> @json.Json
 
 pub struct Snapshot {
   // private fields

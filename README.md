@@ -38,6 +38,21 @@ bindings. The check prints a JSON report to stdout and exits `0` for matching
 evidence, `1` for a difference, or `2` for invalid or incomparable evidence.
 Errors are written to stderr.
 
+## Block changes by risk
+
+```sh
+moon run --target wasm cmd/argv-drift -- check-risk baseline.json candidate.json high
+```
+
+Use `assess_risk(report, threshold=High)` in a library. The default `review`
+blocks every finding, including source-only and rejection-code changes.
+`high` blocks changes of outcome, type, default or value, plus critical
+changes. `critical` blocks route redirects and possible rebindings. A lost
+and a gained argv binding in one invocation suggest a reassignment. The
+snapshots cannot prove which token supplied each binding. All findings stay
+in the JSON with their reasons and blocking decisions. The example returns
+1 with two critical bindings and two high-risk changes. Invalid input exits 2.
+
 ## Run a release gate in GitHub Actions
 
 Run the same capture package at a trusted release tag and at the candidate
