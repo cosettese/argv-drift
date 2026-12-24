@@ -214,16 +214,32 @@ pub struct Migration {
 pub fn Migration::to_json(Self) -> @json.Json
 pub fn Migration::verified(Self) -> Bool
 
+#derive(Eq, @debug.Debug)
+pub(all) enum MigrationHazard {
+  MergedInputs
+  ChainedRewrite
+  LiteralTailChanged
+  EmptyInvocation
+}
+
 pub struct MigrationPlan {
   // private fields
 }
 pub fn MigrationPlan::cases_json(Self) -> @json.Json
 pub fn MigrationPlan::verify(Self, Snapshot) -> Array[Migration] raise AuditError
+pub fn MigrationPlan::warnings(Self) -> Array[MigrationWarning]
 
 pub(all) struct MigrationRule {
   case_id : String
   edits : Array[TokenEdit]
 }
+
+pub struct MigrationWarning {
+  case_id : String
+  hazard : MigrationHazard
+  related : Array[String]
+}
+pub fn MigrationWarning::to_json(Self) -> @json.Json
 
 #derive(Eq, @debug.Debug)
 pub(all) enum Observation {

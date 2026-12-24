@@ -119,6 +119,7 @@ priv struct PlannedCase {
 ///|
 /// A reusable migration suite tied to the baseline and literal edit rules.
 pub struct MigrationPlan {
+  priv baseline : Snapshot
   priv cases : Array[PlannedCase]
 }
 
@@ -174,7 +175,7 @@ pub fn plan_migration_spans(
       cases.push({ old, rewritten: { ..old.input, argv, }, })
     }
   }
-  { cases, }
+  { baseline, cases, }
 }
 
 ///|

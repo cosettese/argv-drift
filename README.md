@@ -218,6 +218,17 @@ clear. A later difference on that case counts as recurring, even if another
 field changed. This inspection returns 0 on valid input and 2 for invalid
 or incomparable histories. Use `check` for a blocking verdict.
 
+## Preflight a migration
+
+Run `moon run --target wasm cmd/argv-drift -- lint-migrations baseline.json examples/migrations/rules.json`
+before editing downstream commands. `MigrationPlan::warnings()` flags empty argv,
+changes to the first `--` delimiter or its literal tail, different inputs
+merging into one destination (including unchanged cases), and destinations
+matching another rule's source. Every link in a cycle is reported.
+These are structural review signals. Rules remain case-specific and never
+chain automatically. Exit 1 requests review, 2 indicates invalid input.
+Even when the command returns 0, verify the candidate parser separately.
+
 ## Check every supported release
 
 When users upgrade from multiple versions, keep a snapshot for each supported
