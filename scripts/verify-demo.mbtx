@@ -35,6 +35,31 @@ async fn snapshot(target : String, profile : String, path : String) -> Unit {
 
 ///|
 async fn verify(target : String, dir : String) -> Unit {
+  for profile in ["compatible", "regressed"] {
+    let broken = profile == "regressed"
+    let audit = run(
+      target,
+      "examples/migrations",
+      ["spellings", profile],
+      if broken {
+        1
+      } else {
+        0
+      },
+    )
+    guard @json.parse(audit.stdout()) is { "checks": Array(checks), .. } else {
+      fail("missing spelling results")
+    }
+    assert_eq(checks.length(), 10)
+    assert_eq(
+      checks.filter(item => item is { "verified": False, .. }).length(),
+      if broken {
+        5
+      } else {
+        0
+      },
+    )
+  }
   let base = dir + "/baseline.json"
   let other = dir + "/candidate.json"
   let planned = dir + "/planned.json"

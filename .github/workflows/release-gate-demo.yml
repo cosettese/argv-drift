@@ -18,7 +18,7 @@ jobs:
     uses: ./.github/workflows/cli-release-gate.yml
     with:
       gate-revision: ${{ github.sha }}
-      baseline-ref: 590fb0cb0a06194f1a1e0bb7b1e47da610897372
+      baseline-ref: 44ef428a2cd0c49efbb1502b5e714621b5d9e1cb
       candidate-revision: ${{ github.sha }}
       suite-path: examples/migrations/cases.json
       capture-package: examples/migrations

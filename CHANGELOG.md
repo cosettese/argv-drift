@@ -4,6 +4,9 @@
 
 - Classify risk, review context-bound approvals and measure capture coverage.
 - Generate bounded cmder suites and reduce regressions by replaying both parsers.
+- Extend retained cases with selected coverage probes and trace drift over time.
+- Flag migration hazards and enforce stricter thresholds for selected cases.
+- Exercise short-option equivalence with generated cmder invocations.
 - Verify the CLI identifier, source revision, collector identifier, and
   canonical case-suite SHA-256 before comparing evidence.
 - Run independent release and candidate captures through a reusable GitHub

@@ -64,6 +64,22 @@ async fn main {
           @env.exit(2)
         }
       }
+    ["spellings", "compatible" | "regressed" as profile] =>
+      try {
+        let audit = @capture.audit_spellings(
+          migration_cli("baseline"),
+          migration_cli(profile),
+        )
+        println(audit.to_json().stringify(indent=2))
+        if !audit.passes() {
+          @env.exit(1)
+        }
+      } catch {
+        error => {
+          @stdio.stderr.text.write("migration demo: \{error}\n")
+          @env.exit(2)
+        }
+      }
     ["boundaries"] =>
       try {
         let cases = @capture.boundary_cases(migration_cli("baseline"))
@@ -121,7 +137,7 @@ async fn main {
       }
     _ => {
       @stdio.stderr.text.write(
-        "Usage: <baseline|compatible|regressed|stable> <cases.json>\n       boundaries\n       minimize <cases.json> <case-id>\n       suggest <baseline.json> <rules.json>\n",
+        "Usage: <baseline|compatible|regressed|stable> <cases.json>\n       boundaries\n       spellings <compatible|regressed>\n       minimize <cases.json> <case-id>\n       suggest <baseline.json> <rules.json>\n",
       )
       @env.exit(2)
     }

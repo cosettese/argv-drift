@@ -3,10 +3,13 @@ package "cosettese/argv-drift/cmder"
 
 import {
   "cosettese/argv-drift",
+  "moonbitlang/core/json",
 }
 
 // Values
 pub fn audit_migrations(@hustcer/cmder.CliApp, @argv-drift.Snapshot, Array[@argv-drift.MigrationRule]) -> Array[@argv-drift.Migration] raise
+
+pub fn audit_spellings(@hustcer/cmder.CliApp, @hustcer/cmder.CliApp, limit? : Int32) -> SpellingAudit raise
 
 pub fn boundary_cases(@hustcer/cmder.CliApp, limit? : Int32) -> Array[@argv-drift.Case] raise @argv-drift.AuditError
 
@@ -21,6 +24,11 @@ pub fn minimize_regression(@hustcer/cmder.CliApp, @hustcer/cmder.CliApp, @argv-d
 // Errors
 
 // Types and methods
+pub struct SpellingAudit {
+  checks : Array[@argv-drift.Migration]
+}
+pub fn SpellingAudit::passes(Self) -> Bool
+pub fn SpellingAudit::to_json(Self) -> @json.Json
 
 // Type aliases
 

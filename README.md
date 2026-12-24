@@ -179,6 +179,29 @@ declared goals drive selection. Keep negative tests in the baseline.
 Shared IDs must have identical inputs and observations. Plain snapshots
 cannot establish that separate captures used the same build or environment.
 
+### Check short-option equivalence with generated values
+
+```sh
+moon run --target wasm examples/migrations -- spellings compatible
+moon run --target wasm examples/migrations -- spellings regressed
+```
+
+`@capture.audit_spellings(baseline, candidate, limit=1000)` pairs each
+declared short option with its long form. It supplies required arguments
+and probes flags, Int32 extremes, empty values, spaces, Unicode and equals
+signs. Both baseline spellings must parse identically. The candidate short
+form must reproduce the original route, values and sources. No handlers run.
+
+The compatible example passes ten pairs. The regressed one exits 1 with
+five failures because the up command reassigns `-s`. A missing short option
+set, invalid reference pair or exceeded limit produces an error (exit 2).
+Samples cannot infer custom validation constraints. Inspect the reported
+input and keep domain-specific cases for those commands.
+
+The test suite also enumerates all 32 binary histories of five releases
+and 100 ordered token pairs for snapshot round trips and migration collisions.
+Run `moon test --target wasm --deny-warn` to reproduce these checks.
+
 ### Reduce a failing command
 
 ```sh
