@@ -118,9 +118,9 @@ priv struct PlannedCase {
 
 ///|
 /// A reusable migration suite tied to the baseline and literal edit rules.
-pub struct MigrationPlan {
-  priv baseline : Snapshot
-  priv cases : Array[PlannedCase]
+struct MigrationPlan {
+  baseline : Snapshot
+  cases : Array[PlannedCase]
 }
 
 ///|

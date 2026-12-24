@@ -1,8 +1,8 @@
 ///|
 /// One candidate suite covering all retained baselines.
-pub struct ReleasePlan {
-  priv baselines : Array[ReleaseBaseline]
-  priv suite : Array[Case]
+struct ReleasePlan {
+  baselines : Array[ReleaseBaseline]
+  suite : Array[Case]
 }
 
 ///|

@@ -68,8 +68,8 @@ priv struct Row {
 
 ///|
 /// Validated, sorted evidence from one CLI release.
-pub struct Snapshot {
-  priv rows : Array[Row]
+struct Snapshot {
+  rows : Array[Row]
 }
 
 ///|

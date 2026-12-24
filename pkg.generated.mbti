@@ -222,9 +222,7 @@ pub(all) enum MigrationHazard {
   EmptyInvocation
 }
 
-pub struct MigrationPlan {
-  // private fields
-}
+type MigrationPlan
 pub fn MigrationPlan::cases_json(Self) -> @json.Json
 pub fn MigrationPlan::verify(Self, Snapshot) -> Array[Migration] raise AuditError
 pub fn MigrationPlan::warnings(Self) -> Array[MigrationWarning]
@@ -276,9 +274,7 @@ pub fn ReleaseMatrix::compatible(Self) -> Bool
 pub fn ReleaseMatrix::to_json(Self) -> @json.Json
 pub fn ReleaseMatrix::to_markdown(Self) -> String
 
-pub struct ReleasePlan {
-  // private fields
-}
+type ReleasePlan
 pub fn ReleasePlan::cases_json(Self) -> @json.Json
 pub fn ReleasePlan::verify(Self, Snapshot) -> ReleaseMatrix raise AuditError
 
@@ -329,9 +325,7 @@ pub struct RiskReport {
 pub fn RiskReport::passes(Self) -> Bool
 pub fn RiskReport::to_json(Self) -> @json.Json
 
-pub struct Snapshot {
-  // private fields
-}
+type Snapshot
 pub fn Snapshot::from_json(StringView) -> Self raise AuditError
 pub fn Snapshot::to_json(Self) -> @json.Json
 
