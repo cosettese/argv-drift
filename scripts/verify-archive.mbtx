@@ -65,6 +65,8 @@ fn verify_members(listing : String) -> Unit raise {
       "CHANGELOG.md", "argparse/pkg.generated.mbti", "cmder/pkg.generated.mbti",
       "cmd/argv-drift/pkg.generated.mbti", "examples/migrations/cases.json", "examples/migrations/span-rules.json",
       "examples/migrations/expiring-approvals.json", "scripts/verify-demo.mbtx",
+      "examples/migrations/policy.json", "examples/migrations/coverage.json", "examples/migrations/reduce.json",
+      "scripts/verify-batchcontour.mbtx",
     ] {
     guard paths.contains(path) else { fail("missing archive entry " + path) }
   }
@@ -112,7 +114,7 @@ async fn main {
       cwd=library,
     ),
   )
-  for file in ["moon.mod", "moon.pkg", "workflow_test.mbt"] {
+  for file in ["moon.mod", "moon.pkg", "workflow_test.mbt", "release_test.mbt"] {
     @fs.write_file(
       consumer + "/" + file,
       @fs.read_file("integration/consumer/" + file),
@@ -131,9 +133,9 @@ async fn main {
       ],
       cwd=workspace,
     )
-    guard log.contains("Total tests: 2, passed: 2, failed: 0.") else {
-      fail("expected both archive consumer tests on \{target}\n\{log}")
+    guard log.contains("Total tests: 4, passed: 4, failed: 0.") else {
+      fail("expected four archive consumer tests on \{target}\n\{log}")
     }
-    println("Archive consumer \{target}: 2 tests passed")
+    println("Archive consumer \{target}: 4 tests passed")
   }
 }

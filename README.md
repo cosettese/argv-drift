@@ -9,6 +9,25 @@ Use it for command-line tools called by build pipelines, runbooks, and scheduled
 jobs. A renamed flag can reject an old call. A reused short option can be more
 subtle because the old call still parses while writing to a different parameter.
 
+## Install from source
+
+```sh
+git clone https://github.com/cosettese/argv-drift.git
+cd argv-drift
+moon update
+moon check --target all --deny-warn
+moon run --target wasm cmd/argv-drift -- --help
+```
+
+To use the library in a second module, place the two checkouts side by side
+and create a parent `moon.work` containing
+`members = ["argv-drift", "my-cli"]`. Add `"cosettese/argv-drift@0.1.0"`
+to the consumer's `moon.mod` imports. The workspace supplies that version
+from source. See [the consumer module](integration/consumer/moon.mod)
+and [package imports](integration/consumer/moon.pkg) for a test-only setup.
+For application code put the package imports in the normal import block.
+This procedure does not require a Mooncakes release of argv-drift.
+
 ## Run the database migration example
 
 Use MoonBit's stable channel toolchain (MoonBit 1.0 compiler release candidate).
@@ -94,7 +113,11 @@ moon run --deny-warn scripts/verify-archive.mbtx portable
 ```
 
 The verifier unpacks the actual archive, runs its migration example, then
-checks that an independent module can use both public parser adapters.
+runs four independent consumer tests per selected target. These exercise
+both parser adapters, coverage planning, policy decisions, release history,
+short-option checks and verification of an incomplete migration.
+The demo also replays the expanded five-case suite and checks that a
+malformed policy produces no report before testing recovery.
 It uses the system `tar` on Windows and `unzip` on Linux and macOS.
 Use `all` to include native tests, or `native` to check only the native
 consumer on a machine with a supported C toolchain.

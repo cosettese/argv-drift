@@ -34,6 +34,76 @@ async fn snapshot(target : String, profile : String, path : String) -> Unit {
 }
 
 ///|
+async fn verify_planning(
+  target : String,
+  base : String,
+  other : String,
+  scratch : String,
+  planned : String,
+) -> Unit {
+  let cli = "cmd/argv-drift"
+  let demo = "examples/migrations"
+  let goals = demo + "/coverage.json"
+  let policy = demo + "/policy.json"
+  let probes = run(target, demo, ["boundaries"], 0)
+  @fs.write_file(scratch, probes.stdout())
+  let observed = run(target, demo, ["baseline", scratch], 0)
+  @fs.write_file(planned, observed.stdout())
+  let initial = run(target, cli, ["check-coverage", base, goals], 1)
+  guard @json.parse(initial.stdout())
+    is { "covered": Number(6, ..), "total": Number(8, ..), .. } else {
+    fail("unexpected original coverage")
+  }
+  let extended = run(
+    target,
+    cli,
+    ["plan-coverage", base, planned, goals, "--suite"],
+    0,
+  )
+  @fs.write_file(scratch, extended.stdout())
+  let replay = run(target, demo, ["baseline", scratch], 0)
+  @fs.write_file(planned, replay.stdout())
+  let verified = run(target, cli, ["check-coverage", planned, goals], 0)
+  guard @json.parse(verified.stdout())
+    is {
+      "covered": Number(8, ..),
+      "total": Number(8, ..),
+      "checked_cases": Number(5, ..),
+      ..
+    } else {
+    fail("expanded suite must replay five cases covering all eight goals")
+  }
+  let history = run(
+    target,
+    cli,
+    ["trace-releases", "v1", base, "v2", other, "rollback", base],
+    0,
+  )
+  guard @json.parse(history.stdout())
+    is {
+      "steps": [
+        { "introduced": Array(ids), .. },
+        { "restored": Array(back), "active": [], .. },
+      ],
+      ..
+    } &&
+    ids.length() == 3 &&
+    ids == back else {
+    fail("unexpected rollback history")
+  }
+  let bad = run(target, cli, ["check-policy", base, other, goals], 2)
+  assert_true(bad.stdout().is_empty())
+  let decision = run(target, cli, ["check-policy", base, other, policy], 1)
+  guard @json.parse(decision.stdout())
+    is { "passes": False, "decisions": Array(items), .. } &&
+    items.length() == 4 &&
+    items.iter().all(item => item is { "blocking": True, .. }) else {
+    fail("expected four blocking findings after malformed policy")
+  }
+  ignore(run(target, cli, ["check-policy", base, base, policy], 0))
+}
+
+///|
 async fn verify(target : String, dir : String) -> Unit {
   for profile in ["compatible", "regressed"] {
     let broken = profile == "regressed"
@@ -227,6 +297,7 @@ async fn verify(target : String, dir : String) -> Unit {
     } else {
     fail("expected a supported release regression alongside a passing release")
   }
+  verify_planning(target, base, other, span_baseline, planned)
   let block = run(target, "cmd/argv-drift", ["check", base, other], 1)
   let markdown = run(
     target,
