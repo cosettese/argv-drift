@@ -153,6 +153,32 @@ and the end-of-options marker. Some deliberately fail parsing. Keep real
 workflows alongside these probes because generated values cannot infer
 domain constraints or exhaust every combination.
 
+### Fill coverage gaps without replacing production cases
+
+After generating `old.json` above, use the same baseline parser to capture
+the existing suite and the probe pool. Run the selected suite again to
+confirm the projection.
+
+```sh
+moon run --target wasm examples/migrations -- baseline examples/migrations/cases.json > base.json
+moon run --target wasm cmd/argv-drift -- plan-coverage base.json old.json examples/migrations/coverage.json --suite > expanded.json
+moon run --target wasm examples/migrations -- baseline expanded.json > replay.json
+moon run --target wasm cmd/argv-drift -- check-coverage replay.json examples/migrations/coverage.json
+```
+
+One of 62 probes fills both gaps. All four existing cases stay in the suite,
+giving five calls and eight covered goals. Omit `--suite` to inspect the
+added and skipped IDs, original coverage, projected coverage and replay suite.
+The exit code is 0 for full projected coverage, 1 for remaining gaps (the
+partial plan is still emitted), or 2 for invalid input.
+
+`plan_coverage(base, probes, targets)` chooses the largest remaining gain,
+then fewer tokens, then lexical ID. A reverse pass removes redundant
+additions. This does not guarantee the smallest possible set. Only the
+declared goals drive selection. Keep negative tests in the baseline.
+Shared IDs must have identical inputs and observations. Plain snapshots
+cannot establish that separate captures used the same build or environment.
+
 ### Reduce a failing command
 
 ```sh

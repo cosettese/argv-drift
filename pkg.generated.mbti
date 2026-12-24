@@ -37,6 +37,8 @@ pub fn migration_rules_from_json(StringView) -> Array[MigrationRule] raise Audit
 
 pub fn minimize_regression(Case, Finding, (ArrayView[String], ArrayView[String]) -> Observation raise, (ArrayView[String], ArrayView[String]) -> Observation raise, budget? : Int32) -> Reduction raise
 
+pub fn plan_coverage(Snapshot, Snapshot, Array[CoverageTarget]) -> CoveragePlan raise AuditError
+
 pub fn plan_migration_spans(Snapshot, Array[SpanRule]) -> MigrationPlan raise AuditError
 
 pub fn plan_migrations(Snapshot, Array[MigrationRule]) -> MigrationPlan raise AuditError
@@ -127,6 +129,15 @@ pub(all) enum CoverageKind {
   DefaultUsed
   Combination
 }
+
+pub struct CoveragePlan {
+  suite : Array[Case]
+  added : Array[String]
+  skipped : Array[String]
+  before : CoverageReport
+  projected : CoverageReport
+}
+pub fn CoveragePlan::to_json(Self) -> @json.Json
 
 pub struct CoverageReport {
   checked_cases : Int32
