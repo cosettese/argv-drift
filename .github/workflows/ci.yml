@@ -27,6 +27,7 @@ jobs:
       - run: moon version --all
       - run: moon update
       - run: moon fmt --check
+      - run: moon fmt --check scripts/verify-batchcontour.mbtx
       - run: moon fmt --check scripts/verify-demo.mbtx
       - run: moon fmt --check scripts/verify-archive.mbtx
       - run: moon fmt --check scripts/release-gate.mbtx

@@ -20,5 +20,12 @@ The reducer draws on the deletion principle in Zeller and Hildebrandt,
 No paper text, source code or fixtures are redistributed. The sliding-window
 search and CLI evidence checks are implemented here.
 
+The optional process verifier builds BatchContour at
+[37f65c1](https://github.com/cosettese/batchcontour/tree/37f65c13b650d2723b943a0931195ea18d7a47cd)
+and [8633ebe](https://github.com/cosettese/batchcontour/tree/8633ebe6b08b7f613e6ea153a38ebba0ff702e15).
+The latter supplies the pull-request and Actions fixtures under
+[examples](https://github.com/cosettese/batchcontour/tree/8633ebe6b08b7f613e6ea153a38ebba0ff702e15/examples).
+These Apache-2.0 inputs are read from the temporary clone at runtime.
+
 The regression tests use project-authored inputs. The compatibility algorithm
 and evidence schema are implemented in this repository.

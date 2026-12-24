@@ -1,0 +1,211 @@
+----
+import {
+  "moonbitlang/async@0.22.10",
+  "moonbitlang/async@0.22.10/fs",
+  "moonbitlang/async@0.22.10/shell",
+  "moonbitlang/core/json",
+  "moonbitlang/core/env",
+}
+----
+
+///|
+let old_revision = "37f65c13b650d2723b943a0931195ea18d7a47cd"
+
+///|
+let new_revision = "8633ebe6b08b7f613e6ea153a38ebba0ff702e15"
+
+///|
+async fn invoke(
+  program : String,
+  args : Array[String],
+  expected : Int32,
+  cwd? : String,
+) -> @shell.Output {
+  let result = @shell.Cmd(program, args, cwd?).output(timeout_ms=240000)
+  assert_eq(
+    result.exit_code(),
+    expected,
+    msg=program + " " + args.join(" ") + "\n" + result.stderr(),
+  )
+  result
+}
+
+///|
+async fn observe(
+  repo : String,
+  argv : Array[String],
+  id : String,
+) -> (Json, Json?) {
+  // A build failure must never be mistaken for command rejection.
+  let executable = "_build/wasm/debug/build/cmd/batchcontour/batchcontour.wasm"
+  let result = @shell.Cmd("moonrun", [executable, ..argv], cwd=repo).output(
+    timeout_ms=30000,
+  )
+  let (observation, output) : (Json, Json?) = match result.exit_code() {
+    0 => {
+      guard result.stderr().is_empty() else { fail(result.stderr()) }
+      let value = @json.parse(result.stdout(), reject_duplicate_keys=true)
+      (
+        {
+          "outcome": "parsed",
+          "route": @json.to_json([argv[0]]),
+          "bindings": [],
+        },
+        Some(value),
+      )
+    }
+    1 => {
+      guard result.stdout().is_empty() &&
+        result.stderr().has_prefix("Usage: batchcontour ") else {
+        fail("unexpected execution error: " + result.stderr())
+      }
+      (
+        {
+          "outcome": "rejected",
+          "code": "usage",
+          "message": Json::string(result.stderr()),
+        },
+        None,
+      )
+    }
+    code => fail("unexpected exit \{code}: " + result.stderr())
+  }
+  (
+    {
+      "id": Json::string(id),
+      "argv": @json.to_json(argv),
+      "fields": [],
+      "observation": observation,
+    },
+    output,
+  )
+}
+
+///|
+async fn collect(
+  repo : String,
+  revision : String,
+  fixture : String,
+  path : String,
+) -> (Json?, Json?) {
+  ignore(
+    invoke("git", ["checkout", "--detach", "--quiet", revision], 0, cwd=repo),
+  )
+  let head = invoke("git", ["rev-parse", "HEAD"], 0, cwd=repo)
+  assert_eq(head.stdout().trim().to_owned(), revision)
+  ignore(
+    invoke(
+      "moon",
+      ["build", "--target", "wasm", "cmd/batchcontour"],
+      0,
+      cwd=repo,
+    ),
+  )
+  let (assemble, plan) = observe(
+    repo,
+    [
+      "assemble",
+      fixture + "/budget.json",
+      fixture + "/baseline.json",
+      fixture + "/candidate.json",
+    ],
+    "plan",
+  )
+  let (imported, history) = observe(
+    repo,
+    [
+      "import-actions",
+      fixture + "/jobs.json",
+      fixture + "/job-map.json",
+      "baseline",
+    ],
+    "jobs",
+  )
+  let snapshot : Json = {
+    "format": "argv-drift/snapshot-v1",
+    "cases": Json::array([assemble, imported]),
+  }
+  @fs.write_file(path, snapshot.stringify())
+  (plan, history)
+}
+
+///|
+async fn main {
+  let source = match @env.args()[1:] {
+    [] => "https://github.com/cosettese/batchcontour.git"
+    [checkout_path] => @fs.realpath(checkout_path)
+    _ => fail("expected an optional BatchContour checkout")
+  }
+  let temp = @fs.tmpdir(prefix="argv-drift-external-")
+  let root = @fs.realpath(temp)
+  defer @async.protect_from_cancel(async fn() {
+    // Git marks downloaded pack files read-only on Windows. Only touch
+    // packs in our private clone, which never shares hardlinks.
+    if @env.get_env_var("OS") == Some("Windows_NT") {
+      ignore(
+        @shell.Cmd(
+          "attrib.exe",
+          ["-R", "upstream\\.git\\objects\\pack\\pack-*"],
+          cwd=root,
+        ).output(timeout_ms=10000),
+      )
+    }
+    @fs.rmdir(temp, recursive=true)
+  })
+  let repo = root + "/upstream"
+  ignore(
+    invoke(
+      "git",
+      ["clone", "--quiet", "--no-hardlinks", "--no-checkout", source, repo],
+      0,
+    ),
+  )
+  ignore(
+    invoke(
+      "git",
+      ["checkout", "--quiet", "--detach", new_revision],
+      0,
+      cwd=repo,
+    ),
+  )
+  let fixture = root + "/shared fixtures"
+  @fs.mkdir(fixture)
+  for
+    file in [
+      "pull-request/budget.json", "pull-request/baseline.json", "pull-request/candidate.json",
+      "actions/jobs.json", "actions/job-map.json",
+    ] {
+    @fs.write_file(
+      fixture + "/" + file.split("/").to_array()[1].to_owned(),
+      @fs.read_file(repo + "/examples/" + file),
+    )
+  }
+  let base = root + "/base.json"
+  let next = root + "/next.json"
+  let (previous, absent) = collect(repo, old_revision, fixture, base)
+  let (current, present) = collect(repo, new_revision, fixture, next)
+  guard previous is Some(a) &&
+    current is Some(b) &&
+    a.stringify() == b.stringify() else {
+    fail("assemble output changed")
+  }
+  guard absent is None && present is Some(Object(_)) else {
+    fail("unexpected import-actions result")
+  }
+  let prefix = [
+    "run", "--target", "wasm", "--deny-warn", "cmd/argv-drift", "--", "check",
+  ]
+  let report = invoke("moon", [..prefix, base, next], 1)
+  guard @json.parse(report.stdout())
+    is {
+      "checked_cases": Number(2, ..),
+      "findings": [{ "case_id": "jobs", "kind": "outcome_changed", .. }],
+      ..
+    } else {
+    fail(report.stdout())
+  }
+  ignore(invoke("moon", [..prefix, next, next], 0))
+  println(
+    "BatchContour: assemble stable, import-actions changed from usage rejection to acceptance, self-check clean.",
+  )
+}

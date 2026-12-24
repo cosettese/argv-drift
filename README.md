@@ -60,6 +60,24 @@ commit. The reusable workflow records the exact revisions, checks both captures
 against the release's case suite, and publishes a Markdown job summary plus a
 JSON artifact. See the [release gate setup and local walkthrough](docs/release-gate.md).
 
+## Replay two real BatchContour builds
+
+```sh
+moon run --deny-warn scripts/verify-batchcontour.mbtx
+```
+
+The verifier clones [BatchContour](https://github.com/cosettese/batchcontour)
+into a temporary directory. Pass a local checkout with both revisions as
+the last argument to avoid the clone from GitHub. Git, MoonBit and access
+to uncached dependencies are required. Only run this with trusted sources.
+
+The script builds Wasm at `37f65c1` and `8633ebe` and runs identical argv
+against both. It independently checks that `assemble` returns the same JSON
+and that `import-actions` goes from a usage rejection to a successful import.
+The gate must identify exactly that transition, then pass a self-comparison.
+This external process check observes command acceptance only. It cannot
+inspect internal option bindings or establish third-party adoption.
+
 ## Package and downstream verification
 
 Build the source archive with `moon package`. To check the archive before
