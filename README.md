@@ -203,6 +203,21 @@ checks. Global shortest length is not guaranteed. The default budget of 256
 pairs includes the initial replay. Exhaustion returns the last verified case
 with `complete: false`. Observer errors abort the search.
 
+## Trace a case across releases
+
+Pass labels and captures oldest first, using the same suite for every release.
+For example, replay a rollback with the migration snapshots:
+
+```sh
+moon run --target wasm cmd/argv-drift -- trace-releases v1 baseline.json v2 candidate.json rollback baseline.json
+```
+
+`trace_releases` compares neighbors for diagnostics and uses the first release
+as the reference for active cases. A case is restored when all its findings
+clear. A later difference on that case counts as recurring, even if another
+field changed. This inspection returns 0 on valid input and 2 for invalid
+or incomparable histories. Use `check` for a blocking verdict.
+
 ## Check every supported release
 
 When users upgrade from multiple versions, keep a snapshot for each supported

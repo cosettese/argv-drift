@@ -49,6 +49,8 @@ pub fn plan_releases(Array[ReleaseBaseline]) -> ReleasePlan raise AuditError
 
 pub fn suite_sha256(Array[Case]) -> String raise AuditError
 
+pub fn trace_releases(Array[ReleaseBaseline]) -> ReleaseHistory raise AuditError
+
 pub fn verify_evidence(Evidence, Evidence, EvidenceExpectation) -> EvidenceReview raise AuditError
 
 // Errors
@@ -194,6 +196,15 @@ pub struct Finding {
   after : @json.Json
 }
 
+pub struct HistoryStep {
+  release : String
+  changes : Report
+  introduced : Array[String]
+  restored : Array[String]
+  recurring : Array[String]
+  active : Array[String]
+}
+
 pub struct Migration {
   case_id : String
   original_argv : Array[String]
@@ -235,6 +246,12 @@ pub(all) struct ReleaseBaseline {
   release : String
   snapshot : Snapshot
 }
+
+pub struct ReleaseHistory {
+  initial : String
+  steps : Array[HistoryStep]
+}
+pub fn ReleaseHistory::to_json(Self) -> @json.Json
 
 pub struct ReleaseMatrix {
   reviews : Array[ReleaseReview]
