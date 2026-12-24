@@ -78,6 +78,12 @@ The gate must identify exactly that transition, then pass a self-comparison.
 This external process check observes command acceptance only. It cannot
 inspect internal option bindings or establish third-party adoption.
 
+## Measure release workloads
+
+Run `moon bench --release --target wasm --deny-warn` for snapshot comparison,
+coverage planning and release history at 100, 1,000 and 10,000 cases.
+See the [workload definitions and measured baseline](docs/benchmarks.md).
+
 ## Package and downstream verification
 
 Build the source archive with `moon package`. To check the archive before

@@ -7,4 +7,5 @@ import {
 
 import {
   "cosettese/argv-drift" @argv_drift,
+  "moonbitlang/core/bench",
 } for "test"

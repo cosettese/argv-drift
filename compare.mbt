@@ -85,19 +85,28 @@ pub fn compare(
   candidate : Snapshot,
 ) -> Report raise AuditError {
   let findings = []
-  let next : Map[String, Row] = Map([])
-  for row in candidate.rows {
-    next[row.input.id] = row
-  }
+  // All snapshot constructors sort by unique ID. Delay extra-ID errors so
+  // missing cases and mismatched arguments retain diagnostic precedence.
+  let mut cursor = 0
+  let mut extra = None
   for old in baseline.rows {
     let id = old.input.id
-    guard next.get(id) is Some(new) else {
+    while cursor < candidate.rows.length() &&
+          candidate.rows[cursor].input.id < id {
+      if extra is None {
+        extra = Some(candidate.rows[cursor].input.id)
+      }
+      cursor += 1
+    }
+    guard cursor < candidate.rows.length() &&
+      candidate.rows[cursor].input.id == id else {
       raise invalid(
         "candidate cases",
         "missing case " + Json::string(id).stringify(),
       )
     }
-    next.remove(id)
+    let new = candidate.rows[cursor]
+    cursor += 1
     guard old.input.argv == new.input.argv else {
       raise invalid(
         "case \{id}/argv",
@@ -156,13 +165,14 @@ pub fn compare(
         )
     }
   }
-  for row in candidate.rows {
-    if next.contains(row.input.id) {
-      raise invalid(
-        "candidate cases",
-        "unexpected case " + Json::string(row.input.id).stringify(),
-      )
-    }
+  if extra is None && cursor < candidate.rows.length() {
+    extra = Some(candidate.rows[cursor].input.id)
+  }
+  if extra is Some(id) {
+    raise invalid(
+      "candidate cases",
+      "unexpected case " + Json::string(id).stringify(),
+    )
   }
   { checked_cases: baseline.rows.length(), findings, }
 }
