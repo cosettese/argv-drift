@@ -1,5 +1,5 @@
 ///|
-let usage = "Usage: argv-drift [--markdown] check <baseline.json> <candidate.json>\n       argv-drift attach-identity <snapshot.json> <tool> <revision> <collector>\n       argv-drift [--markdown] check-evidence <baseline.json> <candidate.json> <tool> <baseline-revision> <candidate-revision> <collector> <cases.json> [--approval-draft | --approvals <file> --as-of YYYY-MM-DD]\n       argv-drift [--markdown] check-approved <baseline.json> <candidate.json> <approvals.json> [--as-of YYYY-MM-DD]\n       argv-drift [--markdown] check-releases <candidate.json> <release> <baseline.json> ...\n       argv-drift plan-releases <release> <baseline.json> ...\n       argv-drift [--markdown] verify-release-plan <candidate.json> <release> <baseline.json> ...\n       argv-drift plan-migrations <baseline.json> <rules.json>\n       argv-drift verify-migrations <baseline.json> <rules.json> <candidate.json>\n       argv-drift check-risk <baseline.json> <candidate.json> <review|high|critical>\n       argv-drift trace-releases <release> <snapshot.json> ...\n       argv-drift lint-migrations <baseline.json> <rules.json>\n       argv-drift plan-coverage <base.json> <pool.json> <targets.json> [--suite]\n       argv-drift check-coverage <snapshot.json> <targets.json>"
+let usage = "Usage: argv-drift [--markdown] check <baseline.json> <candidate.json>\n       argv-drift attach-identity <snapshot.json> <tool> <revision> <collector>\n       argv-drift [--markdown] check-evidence <baseline.json> <candidate.json> <tool> <baseline-revision> <candidate-revision> <collector> <cases.json> [--approval-draft | --approvals <file> --as-of YYYY-MM-DD]\n       argv-drift [--markdown] check-approved <baseline.json> <candidate.json> <approvals.json> [--as-of YYYY-MM-DD]\n       argv-drift [--markdown] check-releases <candidate.json> <release> <baseline.json> ...\n       argv-drift plan-releases <release> <baseline.json> ...\n       argv-drift [--markdown] verify-release-plan <candidate.json> <release> <baseline.json> ...\n       argv-drift plan-migrations <baseline.json> <rules.json>\n       argv-drift verify-migrations <baseline.json> <rules.json> <candidate.json>\n       argv-drift check-risk <baseline.json> <candidate.json> <review|high|critical>\n       argv-drift trace-releases <release> <snapshot.json> ...\n       argv-drift lint-migrations <baseline.json> <rules.json>\n       argv-drift check-policy <baseline.json> <candidate.json> <policy.json>\n       argv-drift plan-coverage <base.json> <pool.json> <targets.json> [--suite]\n       argv-drift check-coverage <snapshot.json> <targets.json>"
 
 ///|
 async fn load_approvals(
@@ -162,6 +162,22 @@ async fn main {
         let warnings = load_migration_plan(load_snapshot(base), rules).warnings()
         println(Json::array(warnings.map(w => w.to_json())).stringify(indent=2))
         if !warnings.is_empty() {
+          @env.exit(1)
+        }
+      } catch {
+        error => {
+          @stdio.stderr.text.write("argv-drift: \{error}\n")
+          @env.exit(2)
+        }
+      }
+    ["check-policy", base, next, path] =>
+      try {
+        let policy = evidence_input(path, text => {
+          @drift.RiskPolicy::from_json(text)
+        })
+        let result = policy.evaluate(load_snapshot(base), load_snapshot(next))
+        println(result.to_json().stringify(indent=2))
+        if !result.passes() {
           @env.exit(1)
         }
       } catch {

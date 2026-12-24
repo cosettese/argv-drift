@@ -229,6 +229,17 @@ These are structural review signals. Rules remain case-specific and never
 chain automatically. Exit 1 requests review, 2 indicates invalid input.
 Even when the command returns 0, verify the candidate parser separately.
 
+## Apply per-case release gates
+
+Run `moon run --target wasm cmd/argv-drift -- check-policy baseline.json candidate.json examples/migrations/policy.json`.
+The example blocks critical changes globally, high or worse for implicit
+rollback, and every change for previews. Use `RiskPolicy::from_json` and
+`policy.evaluate(baseline, candidate)` to apply this in a library.
+The required `cases` object maps exact IDs to thresholds. Use an empty
+object for a uniform gate. Unknown IDs, duplicates and weaker thresholds
+fail with exit 2. The report retains nonblocking findings and shows the
+effective threshold per finding. Exit 1 means at least one decision blocked.
+
 ## Check every supported release
 
 When users upgrade from multiple versions, keep a snapshot for each supported

@@ -1,0 +1,7 @@
+{
+  "threshold": "critical",
+  "cases": {
+    "operations/rollback-one-migration": "high",
+    "release/preview-pending-migrations": "review"
+  }
+}

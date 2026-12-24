@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "cosettese/argv-drift"
 
 import {
@@ -247,6 +247,20 @@ pub(all) enum Observation {
   Version
 }
 
+pub struct PolicyDecision {
+  risk : RiskItem
+  threshold : RiskLevel
+  overridden : Bool
+  blocking : Bool
+}
+
+pub struct PolicyReport {
+  checked_cases : Int32
+  decisions : Array[PolicyDecision]
+}
+pub fn PolicyReport::passes(Self) -> Bool
+pub fn PolicyReport::to_json(Self) -> @json.Json
+
 pub struct Reduction {
   reduced : Case
   kept_indices : Array[Int32]
@@ -303,6 +317,11 @@ pub(all) enum RiskLevel {
   High
   Critical
 }
+
+type RiskPolicy
+pub fn RiskPolicy::evaluate(Self, Snapshot, Snapshot) -> PolicyReport raise AuditError
+pub fn RiskPolicy::from_json(StringView) -> Self raise AuditError
+pub fn RiskPolicy::to_json(Self) -> @json.Json
 
 #derive(Eq, @debug.Debug)
 pub(all) enum RiskReason {
