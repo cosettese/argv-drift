@@ -105,6 +105,18 @@ See the [workload definitions and measured baseline](docs/benchmarks.md).
 
 ## Package and downstream verification
 
+To test the published version from a fresh module, run from the repository root:
+
+```sh
+moon run --deny-warn scripts/verify-registry.mbtx
+```
+
+This requires registry access and Node.js. The script installs
+`cosettese/argv-drift@0.1.0`, checks its version and registry origin with
+`moon tree --json`, then tests snapshot round trips and route-change blocking
+on Wasm, Wasm-GC and JavaScript. CI runs this separately from the source
+archive tests below.
+
 Build the source archive with `moon package`. To check the archive before
 distribution, run:
 

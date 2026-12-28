@@ -1,0 +1,77 @@
+----
+import {
+  "moonbitlang/async@0.22.10/fs",
+  "moonbitlang/async@0.22.10/shell",
+  "moonbitlang/core/json",
+}
+----
+
+///|
+let release = "0.1.0"
+
+///|
+let probe =
+  #|///|
+  #|test "registry consumer round trips a snapshot and blocks a route change" {
+  #|  let cases : Array[@drift.Case] = [
+  #|    { id: "nightly.資料", argv: ["sync", "--", "north west"], fields: [] },
+  #|  ]
+  #|  let base = @drift.capture(cases, (_, _) => Parsed(route=["sync"], bindings=[]))
+  #|  let saved = @drift.Snapshot::from_json(base.to_json().stringify())
+  #|  assert_true(@drift.compare(base, saved).compatible())
+  #|  let next = @drift.capture(cases, (_, _) => Parsed(route=["archive"], bindings=[]))
+  #|  let report = @drift.compare(saved, next)
+  #|  assert_eq(report.checked_cases, 1)
+  #|  assert_eq(report.findings.length(), 1)
+  #|  assert_true(report.findings[0].kind == RouteChanged)
+  #|  assert_false(@drift.assess_risk(report, threshold=Critical).passes())
+  #|}
+
+///|
+async fn moon(dir : String, args : Array[String]) -> String {
+  let result = @shell.Cmd("moon", args, cwd=dir).output(timeout_ms=180000)
+  guard result.exit_code() == 0 else {
+    fail(args.join(" ") + " failed\n" + result.stdout() + result.stderr())
+  }
+  result.stdout()
+}
+
+///|
+async fn main {
+  let temp = @fs.tmpdir(prefix="argv-drift-registry-")
+  defer @fs.rmdir(temp, recursive=true)
+  let dir = @fs.realpath(temp)
+  let spec = "cosettese/argv-drift@" + release
+  @fs.write_file(dir + "/moon.mod", "name = \"acceptance/registry_probe\"\n")
+  ignore(moon(dir, ["add", spec]))
+  let tree = moon(dir, ["tree", "--json"])
+  guard @json.parse(tree) is { "modules": Array(modules), .. } else {
+    fail("cannot read dependency graph: " + tree)
+  }
+  let resolved = modules.filter(m => m is { "name": "cosettese/argv-drift", .. })
+  guard resolved
+    is [
+      {
+        "version": String(version),
+        "source": { "kind": "registry", .. },
+        "workspace_member": False,
+        ..
+      },
+    ] &&
+    version == release else {
+    fail("expected one registry dependency " + spec + " in " + tree)
+  }
+  @fs.write_file(
+    dir + "/moon.pkg",
+    "import { \"cosettese/argv-drift\" @drift, } for \"test\"\n",
+  )
+  @fs.write_file(dir + "/probe_test.mbt", probe)
+  ignore(moon(dir, ["check", "--target", "all", "--deny-warn"]))
+  for target in ["wasm", "wasm-gc", "js"] {
+    let log = moon(dir, ["test", "--target", target, "--deny-warn"])
+    guard log.contains("Total tests: 1, passed: 1, failed: 0.") else {
+      fail("expected the registry test to run on " + target + "\n" + log)
+    }
+    println(spec + " from registry: " + target + " passed")
+  }
+}

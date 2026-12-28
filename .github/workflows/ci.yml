@@ -28,6 +28,7 @@ jobs:
       - run: moon update
       - run: moon fmt --check
       - run: moon fmt --check scripts/verify-batchcontour.mbtx
+      - run: moon fmt --check scripts/verify-registry.mbtx
       - run: moon fmt --check scripts/verify-demo.mbtx
       - run: moon fmt --check scripts/verify-archive.mbtx
       - run: moon fmt --check scripts/release-gate.mbtx
@@ -36,6 +37,10 @@ jobs:
       - run: moon check --target all --deny-warn
       - run: moon info --target wasm
       - run: git diff --exit-code -- pkg.generated.mbti argparse/pkg.generated.mbti cmder/pkg.generated.mbti cmd/argv-drift/pkg.generated.mbti examples/migrations/pkg.generated.mbti
+      - run: moon build --target wasm --deny-warn
+      - run: moon build --target wasm-gc --deny-warn
+      - run: moon build --target js --deny-warn
+      - run: moon build --target native --deny-warn
       - run: moon test --target wasm --deny-warn
       - run: moon test --target wasm-gc --deny-warn
       - run: moon test --target js --deny-warn
@@ -45,3 +50,6 @@ jobs:
       - run: moon run --deny-warn scripts/verify-release-gate.mbtx
         if: runner.os == 'Linux'
       - run: moon run --deny-warn scripts/verify-archive.mbtx all
+      - name: Install and exercise the public Mooncakes release
+        if: runner.os == 'Linux'
+        run: moon run --deny-warn scripts/verify-registry.mbtx
