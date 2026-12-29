@@ -106,6 +106,26 @@ async fn verify_planning(
 ///|
 async fn verify(target : String, dir : String) -> Unit {
   for profile in ["compatible", "regressed"] {
+    let preview = run(
+      target,
+      "examples/migrations",
+      ["overview", profile, "examples/migrations/cases.json"],
+      0,
+    ).stdout()
+    if profile == "regressed" {
+      assert_true(preview.contains("Checked 4 calls, 3 changed, 4 findings."))
+      assert_true(
+        preview.contains("[CRITICAL] \"db\" \"migrate\" \"up\" \"-s\" \"5\""),
+      )
+      assert_true(preview.contains("\"max-attempts\"=5 (argv)"))
+      assert_true(preview.contains("\"steps\"=2 (default)"))
+      assert_true(preview.contains("rejected \"parse_error\""))
+      assert_true(
+        preview.contains("[OK] \"db\" \"migrate\" \"down\" \"--steps\" \"1\""),
+      )
+    } else {
+      assert_true(preview.contains("Checked 4 calls, 0 changed, 0 findings."))
+    }
     let broken = profile == "regressed"
     let audit = run(
       target,
@@ -130,6 +150,30 @@ async fn verify(target : String, dir : String) -> Unit {
       },
     )
   }
+  let custom = dir + "/overview.json"
+  defer @fs.remove(custom, allow_missing=true)
+  @fs.write_file(
+    custom,
+    (
+      #|{"cases":[{"id":"custom.資料","argv":["db","migrate","down","--steps","7"],"fields":["steps"]}]}
+    ),
+  )
+  let single = run(
+    target,
+    "examples/migrations",
+    ["overview", "regressed", custom],
+    0,
+  ).stdout()
+  assert_true(single.contains("Checked 1 calls, 0 changed, 0 findings."))
+  assert_true(single.contains("\"steps\"=7 (argv)"))
+  @fs.write_file(custom, "{\"cases\":[]}")
+  let bad_preview = run(
+    target,
+    "examples/migrations",
+    ["overview", "regressed", custom],
+    2,
+  )
+  assert_true(bad_preview.stdout().is_empty())
   let base = dir + "/baseline.json"
   let other = dir + "/candidate.json"
   let planned = dir + "/planned.json"

@@ -39,6 +39,18 @@ fn migration_cli(profile : String) -> @cli.CliApp raise @cli.CliError {
 async fn main {
   let argv = @env.args()
   match argv[1:] {
+    ["overview", "compatible" | "regressed" as profile, path] =>
+      try {
+        let cases = @drift.cases_from_json(
+          @utf8.decode(@fs.read_binary(path)[:], ignore_bom=true),
+        )
+        println(overview(cases, profile))
+      } catch {
+        error => {
+          @stdio.stderr.text.write("migration demo: \{error}\n")
+          @env.exit(2)
+        }
+      }
     ["minimize", path, id] =>
       try {
         let cases = @drift.cases_from_json(
@@ -137,7 +149,7 @@ async fn main {
       }
     _ => {
       @stdio.stderr.text.write(
-        "Usage: <baseline|compatible|regressed|stable> <cases.json>\n       boundaries\n       spellings <compatible|regressed>\n       minimize <cases.json> <case-id>\n       suggest <baseline.json> <rules.json>\n",
+        "Usage: <baseline|compatible|regressed|stable> <cases.json>\n       overview <compatible|regressed> <cases.json>\n       boundaries\n       spellings <compatible|regressed>\n       minimize <cases.json> <case-id>\n       suggest <baseline.json> <rules.json>\n",
       )
       @env.exit(2)
     }

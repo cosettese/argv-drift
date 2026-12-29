@@ -1,5 +1,10 @@
 # argv-drift
 
+[![Verify](https://github.com/cosettese/argv-drift/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/cosettese/argv-drift/actions/workflows/ci.yml)
+[![Mooncakes 0.1.0](https://img.shields.io/badge/Mooncakes-0.1.0-166534)](https://mooncakes.io/docs/cosettese/argv-drift@0.1.0)
+[中文快速上手](#中文快速上手)
+
+
 argv-drift checks whether the same downstream command still means the same
 thing after a CLI upgrade. It records the selected command, the values and
 sources of observed parameters, and the parser's disposition. A release gate
@@ -8,6 +13,70 @@ compares those records and identifies the exact scripted call that changed.
 Use it for command-line tools called by build pipelines, runbooks, and scheduled
 jobs. A renamed flag can reject an old call. A reused short option can be more
 subtle because the old call still parses while writing to a different parameter.
+
+## Install from Mooncakes
+
+Use MoonBit with `moonc >= 1.0.0-rc3`. Check with `moon version --all`.
+In an existing MoonBit module, install the library and import it in the
+package that performs the comparison.
+
+```sh
+moon add cosettese/argv-drift@0.1.0
+```
+
+```moonbit
+import {
+  "cosettese/argv-drift" @drift,
+}
+```
+
+Use the source checkout below for the CLI and the runnable examples.
+The [registry test](scripts/verify-registry.mbtx) shows a complete library call.
+
+## Quick demo
+
+From the repository root, see how the same arguments resolve before and
+after an upgrade. This command runs both parsers without calling a database.
+
+```sh
+moon run --target wasm examples/migrations -- overview regressed examples/migrations/cases.json
+```
+
+The expected summary is `Checked 4 calls, 3 changed, 4 findings.`
+The `-s` call loses one binding and gains another. Replace `regressed` with
+`compatible` to see zero changes. The overview shows the highest risk per
+call and exits 0 on successful rendering. Use `check` or `check-risk` to
+block a release. Invalid or incomparable inputs exit 2.
+
+## 中文快速上手
+
+argv-drift 帮助 CLI 维护者在发布前检查脚本是否还能按原意运行。比如
+`-s 5` 在升级前指定迁移步数，升级后可能被当作最大尝试次数。两次解析都成功，
+脚本的行为却已改变。
+
+使用 `moon version --all` 确认编译器至少为 `1.0.0-rc3`。在现有 MoonBit
+模块中执行 `moon add cosettese/argv-drift@0.1.0` 可安装库。要运行仓库演示，
+可在空目录执行以下命令。
+
+```sh
+git clone https://github.com/cosettese/argv-drift.git
+cd argv-drift
+moon update
+moon run --target wasm examples/migrations -- overview regressed examples/migrations/cases.json
+```
+
+| 调用 | 升级前 | 升级后 | 最高风险 |
+| --- | --- | --- | --- |
+| `db migrate up -s 5` | 迁移 5 步 | 最大尝试次数为 5 | CRITICAL |
+| `db migrate down` | 默认回滚 1 步 | 默认回滚 2 步 | HIGH |
+| `db migrate up --dry-run` | 接受预览参数 | 拒绝解析 | HIGH |
+| `db migrate down --steps 1` | 显式回滚 1 步 | 显式回滚 1 步 | OK |
+
+示例只调用解析器，不执行迁移。第一条调用同时失去和获得一个参数绑定，
+因此共 3 条调用发生变化、产生 4 条差异。将 `regressed` 改为 `compatible`
+可复验兼容版本。也可以复制用例文件，修改 `argv` 和 `fields` 后传入新路径。
+`overview` 正常展示后返回 0。需要拦截发布时使用下方的 `check` 或 `check-risk`，
+退出码 1 表示触发门禁，2 表示输入无效或无法比较。快照会保留参数原文，请使用脱敏数据。
 
 ## Install from source
 
@@ -30,7 +99,7 @@ This procedure does not require a Mooncakes release of argv-drift.
 
 ## Run the database migration example
 
-Use MoonBit's stable channel toolchain (MoonBit 1.0 compiler release candidate).
+Use a stable channel toolchain with `moonc >= 1.0.0-rc3`.
 Run from the repository root:
 
 ```sh
