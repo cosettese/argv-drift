@@ -3,6 +3,7 @@ fn approval_fixture(
   route~ : String = "up",
   revision~ : String = old_revision,
   extra~ : Bool = false,
+  change_extra~ : Bool = false,
   candidate~ : String = new_revision,
 ) -> @argv_drift.EvidenceReview raise {
   let cases : Array[@argv_drift.Case] = [
@@ -22,7 +23,15 @@ fn approval_fixture(
         { name: "steps", value: Integer(Some(n)), source: Some(Default), },
       ]
       if extra {
-        bindings.push({ name: "extra", value: Text(None), source: None, })
+        if change_extra && n == 2 {
+          bindings.push({
+            name: "extra",
+            value: Text(Some("fast")),
+            source: Some(Default),
+          })
+        } else {
+          bindings.push({ name: "extra", value: Text(None), source: None, })
+        }
       }
       Parsed(route=[route], bindings~)
     })
@@ -38,6 +47,49 @@ fn approval_fixture(
       suite_sha256: @argv_drift.suite_sha256(cases),
     },
   )
+}
+
+///|
+test "draft entries for the same invocation own independent nested context" {
+  let review = approval_fixture(extra=true, change_extra=true)
+  let draft = review.approval_draft()
+  let original = draft.stringify()
+  guard draft
+    is {
+      "approvals": [
+        {
+          "context": {
+            "argv": Array(args),
+            "after": { "bindings": [Object(binding), ..], .. },
+            ..
+          },
+          ..
+        },
+        { "context": sibling, .. },
+      ],
+      ..
+    } else {
+    fail("expected two changes for one invocation")
+  }
+  let unchanged = sibling.stringify()
+  args[0] = "preview"
+  binding["value"] = "slow"
+  assert_eq(sibling.stringify(), unchanged)
+  assert_eq(review.approval_draft().stringify(), original)
+  let edited = draft
+    .stringify()
+    .replace_all(old="\"reason\":\"\"", new="\"reason\":\"approved\"")
+  try review.check_approvals(edited, as_of="2028-04-01") catch {
+    @argv_drift.AuditError::Invalid(at~, ..) =>
+      assert_eq(at, "$/approvals/0/context")
+  } noraise {
+    _ => fail("edited context passed")
+  }
+  let signed = original.replace_all(
+    old="\"reason\":\"\"",
+    new="\"reason\":\"approved\"",
+  )
+  assert_true(review.check_approvals(signed, as_of="2028-04-01").passes())
 }
 
 ///|

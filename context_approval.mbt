@@ -16,6 +16,7 @@ fn EvidenceReview::case_contexts(self : EvidenceReview) -> Map[String, Json] {
 
 ///|
 /// Write a reviewable document. Empty reasons deliberately fail validation.
+/// Each entry owns its context, even when findings share an invocation.
 pub fn EvidenceReview::approval_draft(
   self : EvidenceReview,
 ) -> Json raise AuditError {
@@ -24,7 +25,7 @@ pub fn EvidenceReview::approval_draft(
   let approvals : Array[Json] = report.findings.map(finding => {
     "reason": Json::string(""),
     "finding": finding.to_json(),
-    "context": contexts[finding.case_id],
+    "context": copy_evidence(contexts[finding.case_id]),
   })
   {
     "format": Json::string("argv-drift/context-approvals-v1"),

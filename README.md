@@ -90,7 +90,7 @@ moon run --target wasm cmd/argv-drift -- --help
 
 To use the library in a second module, place the two checkouts side by side
 and create a parent `moon.work` containing
-`members = ["argv-drift", "my-cli"]`. Add `"cosettese/argv-drift@0.1.1"`
+`members = ["argv-drift", "my-cli"]`. Add `"cosettese/argv-drift@0.1.2"`
 to the consumer's `moon.mod` imports. The workspace supplies that version
 from source. See [the consumer module](integration/consumer/moon.mod)
 and [package imports](integration/consumer/moon.pkg) for a test-only setup.

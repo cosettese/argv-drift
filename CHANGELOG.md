@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2
+
+- Give each contextual approval draft entry an independent copy of the
+  invocation and observations. Editing one entry no longer changes another
+  entry for the same command. The serialized format is unchanged.
+
 ## 0.1.1
 
 - Isolate approved evidence from the original finding and from JSON exports.
