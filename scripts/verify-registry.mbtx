@@ -7,7 +7,7 @@ import {
 ----
 
 ///|
-let release = "0.1.0"
+let release = "0.1.1"
 
 ///|
 let probe =
@@ -25,6 +25,20 @@ let probe =
   #|  assert_eq(report.findings.length(), 1)
   #|  assert_true(report.findings[0].kind == RouteChanged)
   #|  assert_false(@drift.assess_risk(report, threshold=Critical).passes())
+  #|  let approval = @drift.Approval::for_finding(report.findings[0], "Allow archive")
+  #|  guard approval.to_json() is { "finding": { "after": Array(route), .. }, .. } else {
+  #|    fail("missing approved route")
+  #|  }
+  #|  route[0] = "purge"
+  #|  let other = @drift.capture(cases, (_, _) => Parsed(route=["purge"], bindings=[]))
+  #|  let changed = @drift.compare(saved, other)
+  #|  try @drift.apply_approvals(changed, [approval]) catch {
+  #|    @drift.AuditError::Invalid(reason~, ..) =>
+  #|      assert_true(reason.contains("evidence has changed"))
+  #|  } noraise {
+  #|    _ => fail("editing exported JSON authorized a different route")
+  #|  }
+  #|  assert_true(@drift.apply_approvals(report, [approval]).passes())
   #|}
 
 ///|

@@ -1,7 +1,7 @@
 # argv-drift
 
 [![Verify](https://github.com/cosettese/argv-drift/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/cosettese/argv-drift/actions/workflows/ci.yml)
-[![Mooncakes 0.1.0](https://img.shields.io/badge/Mooncakes-0.1.0-166534)](https://mooncakes.io/docs/cosettese/argv-drift@0.1.0)
+[![Mooncakes 0.1.1](https://img.shields.io/badge/Mooncakes-0.1.1-166534)](https://mooncakes.io/docs/cosettese/argv-drift@0.1.1)
 [中文快速上手](#中文快速上手)
 
 
@@ -21,7 +21,7 @@ In an existing MoonBit module, install the library and import it in the
 package that performs the comparison.
 
 ```sh
-moon add cosettese/argv-drift@0.1.0
+moon add cosettese/argv-drift@0.1.1
 ```
 
 ```moonbit
@@ -55,7 +55,7 @@ argv-drift 帮助 CLI 维护者在发布前检查脚本是否还能按原意运�
 脚本的行为却已改变。
 
 使用 `moon version --all` 确认编译器至少为 `1.0.0-rc3`。在现有 MoonBit
-模块中执行 `moon add cosettese/argv-drift@0.1.0` 可安装库。要运行仓库演示，
+模块中执行 `moon add cosettese/argv-drift@0.1.1` 可安装库。要运行仓库演示，
 可在空目录执行以下命令。
 
 ```sh
@@ -181,8 +181,8 @@ moon run --deny-warn scripts/verify-registry.mbtx
 ```
 
 This requires registry access and Node.js. The script installs
-`cosettese/argv-drift@0.1.0`, checks its version and registry origin with
-`moon tree --json`, then tests snapshot round trips and route-change blocking
+`cosettese/argv-drift@0.1.1`, checks its version and registry origin with
+`moon tree --json`, then tests snapshot round trips, route changes and approval isolation
 on Wasm, Wasm-GC and JavaScript. CI runs this separately from the source
 archive tests below.
 
