@@ -123,3 +123,76 @@ test "an approval round trips, but a rounded decimal cannot waive an integer cha
     _ => fail("nonidentical numeric evidence was accepted")
   }
 }
+
+///|
+test "editing exported approval evidence cannot authorize a different change" {
+  let base = count_snapshot(1)
+  let report = @argv_drift.compare(base, count_snapshot(2))
+  let approval = @argv_drift.Approval::for_finding(
+    report.findings[0],
+    "Allow two steps",
+  )
+  let original = approval.to_json().stringify()
+  guard approval.to_json() is { "finding": { "after": Object(after), .. }, .. } else {
+    fail("missing approved binding")
+  }
+  after["value"] = 5
+  let changed = @argv_drift.compare(base, count_snapshot(5))
+  try @argv_drift.apply_approvals(changed, [approval]) catch {
+    @argv_drift.AuditError::Invalid(reason~, ..) =>
+      assert_true(reason.contains("evidence has changed"))
+  } noraise {
+    _ => fail("editing a JSON export changed the approved value")
+  }
+  assert_eq(approval.to_json().stringify(), original)
+  assert_true(@argv_drift.apply_approvals(report, [approval]).passes())
+}
+
+///|
+test "report and review exports detach nested arrays from retained evidence" {
+  let cases : Array[@argv_drift.Case] = [
+    { id: "publish", argv: ["push"], fields: [], },
+  ]
+  let base = @argv_drift.capture(cases, (_, _) => {
+    Parsed(route=["push"], bindings=[])
+  })
+  let next = @argv_drift.capture(cases, (_, _) => {
+    Parsed(route=["remote", "push"], bindings=[])
+  })
+  let report = @argv_drift.compare(base, next)
+  let approval = @argv_drift.Approval::for_finding(
+    report.findings[0],
+    "Allow remote route",
+  )
+  let expected = report.to_json().stringify()
+  let original = approval.to_json().stringify()
+  guard report.to_json()
+    is { "findings": [{ "before": Array(before), .. }], .. } else {
+    fail("missing route")
+  }
+  before[0] = "other"
+  assert_eq(report.to_json().stringify(), expected)
+  let review = @argv_drift.apply_approvals(report, [approval])
+  guard review.to_json()
+    is { "accepted": [{ "finding": { "after": Array(after), .. }, .. }], .. } else {
+    fail("missing accepted route")
+  }
+  after[0] = "local"
+  assert_eq(approval.to_json().stringify(), original)
+  assert_eq(report.to_json().stringify(), expected)
+}
+
+///|
+test "mutating a source finding cannot rewrite a prior approval" {
+  let report = @argv_drift.compare(count_snapshot(1), count_snapshot(2))
+  let approval = @argv_drift.Approval::for_finding(
+    report.findings[0],
+    "Allow two steps",
+  )
+  let original = approval.to_json().stringify()
+  guard report.findings[0].after is Object(binding) else {
+    fail("missing binding")
+  }
+  binding["value"] = 8
+  assert_eq(approval.to_json().stringify(), original)
+}

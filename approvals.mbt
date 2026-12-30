@@ -25,7 +25,7 @@ pub fn Approval::with_expiry(
 pub fn Approval::to_json(self : Approval) -> Json {
   let fields : Map[String, Json] = {
     "reason": Json::string(self.reason),
-    "finding": self.finding,
+    "finding": copy_evidence(self.finding),
   }
   if self.expires_on is Some(date) {
     fields["expires_on"] = Json::string(date)

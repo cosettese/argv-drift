@@ -31,6 +31,16 @@ pub fn Report::compatible(self : Report) -> Bool {
 }
 
 ///|
+/// Keep mutable JSON containers private to each export or approval.
+fn copy_evidence(value : Json) -> Json {
+  match value {
+    Object(fields) => Json::object(fields.map((_, item) => copy_evidence(item)))
+    Array(items) => Json::array(items.map(copy_evidence))
+    _ => value
+  }
+}
+
+///|
 fn Finding::to_json(self : Finding) -> Json {
   let kind = match self.kind {
     OutcomeChanged => "outcome_changed"
@@ -43,8 +53,8 @@ fn Finding::to_json(self : Finding) -> Json {
     "argv": @json.to_json(self.argv),
     "kind": Json::string(kind),
     "field": self.field.map(Json::string).unwrap_or(Json::null()),
-    "before": self.before,
-    "after": self.after,
+    "before": copy_evidence(self.before),
+    "after": copy_evidence(self.after),
   }
 }
 

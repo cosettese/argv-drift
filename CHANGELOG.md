@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.1.1
+
+- Isolate approved evidence from the original finding and from JSON exports.
+  Editing a report or approval export no longer changes which values pass.
+- Exercise the published module from an empty consumer and demonstrate
+  per-command migration risks using live parser results.
+
+## 0.1.0
 
 - Classify risk, review context-bound approvals and measure capture coverage.
 - Generate bounded cmder suites and reduce regressions by replaying both parsers.
@@ -11,8 +18,6 @@
   canonical case-suite SHA-256 before comparing evidence.
 - Run independent release and candidate captures through a reusable GitHub
   Actions workflow, with a Markdown summary and downloadable JSON report.
-
-## 0.1.0
 
 - Capture real CLI parser observations through the core API, cmder, or
   MoonBit's standard-library argparse. Repeated capture can detect
