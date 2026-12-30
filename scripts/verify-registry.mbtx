@@ -7,7 +7,7 @@ import {
 ----
 
 ///|
-let release = "0.1.1"
+let release = "0.1.2"
 
 ///|
 let probe =
@@ -40,6 +40,32 @@ let probe =
   #|  }
   #|  assert_true(@drift.apply_approvals(report, [approval]).passes())
   #|}
+  #|
+  #|///|
+  #|test "editing one draft entry leaves the other entry intact" {
+  #|  let cases : Array[@drift.Case] = [
+  #|    { id: "mirror", argv: ["sync"], fields: ["jobs", "retries"] },
+  #|  ]
+  #|  fn evidence(revision : String, n : Int32) -> @drift.Evidence raise {
+  #|    let snapshot = @drift.capture(cases, (_, _) => Parsed(route=["sync"], bindings=[
+  #|      { name: "jobs", value: Integer(Some(n)), source: Some(Default) },
+  #|      { name: "retries", value: Integer(Some(n + 1)), source: Some(Default) },
+  #|    ]))
+  #|    @drift.Evidence::attach(snapshot, { tool: "sync", collector: "cli", revision })
+  #|  }
+  #|  let base = evidence("a".repeat(40), 1)
+  #|  let next = evidence("b".repeat(40), 4)
+  #|  let review = @drift.verify_evidence(base, next, {
+  #|    tool: "sync", collector: "cli", suite_sha256: @drift.suite_sha256(cases),
+  #|    baseline_revision: base.identity.revision, candidate_revision: next.identity.revision,
+  #|  })
+  #|  guard review.approval_draft() is { "approvals": [
+  #|    { "context": { "argv": Array(first), .. }, .. },
+  #|    { "context": { "argv": Array(second), .. }, .. },
+  #|  ], .. } else { fail("expected two draft entries") }
+  #|  first.clear()
+  #|  assert_eq(second, [Json::string("sync")])
+  #|}
 
 ///|
 async fn moon(dir : String, args : Array[String]) -> String {
@@ -56,7 +82,7 @@ async fn main {
   defer @fs.rmdir(temp, recursive=true)
   let dir = @fs.realpath(temp)
   let spec = "cosettese/argv-drift@" + release
-  @fs.write_file(dir + "/moon.mod", "name = \"acceptance/registry_probe\"\n")
+  @fs.write_file(dir + "/moon.mod", "name = \"sample/registry_probe\"\n")
   ignore(moon(dir, ["add", spec]))
   let tree = moon(dir, ["tree", "--json"])
   guard @json.parse(tree) is { "modules": Array(modules), .. } else {
@@ -83,8 +109,8 @@ async fn main {
   ignore(moon(dir, ["check", "--target", "all", "--deny-warn"]))
   for target in ["wasm", "wasm-gc", "js"] {
     let log = moon(dir, ["test", "--target", target, "--deny-warn"])
-    guard log.contains("Total tests: 1, passed: 1, failed: 0.") else {
-      fail("expected the registry test to run on " + target + "\n" + log)
+    guard log.contains("Total tests: 2, passed: 2, failed: 0.") else {
+      fail("expected both registry tests to run on " + target + "\n" + log)
     }
     println(spec + " from registry: " + target + " passed")
   }
