@@ -432,7 +432,7 @@ alongside each accepted change. The plain snapshot workflow below checks
 individual findings only.
 
 Run `check` and review its findings. Copy a change the team has explicitly
-accepted into an `approvals.json` entry with a nonempty `reason` and the
+accepted into an `approvals.json` entry with a nonblank `reason` and the
 complete `finding` object. Keep that file in review alongside the change.
 
 ```sh

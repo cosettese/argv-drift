@@ -105,6 +105,12 @@ fn same_evidence(expected : Json, actual : Json) -> Bool {
 }
 
 ///|
+/// Include full-width and no-break spaces, which String::trim leaves in place.
+fn is_blank(reason : String) -> Bool {
+  reason.iter().all(c => c.is_whitespace())
+}
+
+///|
 /// Read a strict approval document. The finding object is copied from the
 /// JSON report. Duplicate, stale and changed evidence fail the gate.
 pub fn approvals_from_json(
@@ -131,7 +137,7 @@ fn read_approvals(value : Json) -> Array[Approval] raise AuditError {
       None
     }
     let reason = as_text(required(fields, "reason", at), at + "/reason")
-    guard !reason.trim().is_empty() else {
+    guard !is_blank(reason) else {
       raise invalid(at + "/reason", "supply a reason for the approval")
     }
     let finding = required(fields, "finding", at)
@@ -173,7 +179,7 @@ fn apply_approval_policy(
   let identities = []
   for index, approval in approvals {
     let at = "approvals/\{index}"
-    guard !approval.reason.trim().is_empty() else {
+    guard !is_blank(approval.reason) else {
       raise invalid(at, "supply a reason for the approval")
     }
     let identity = finding_identity(approval.finding, at)

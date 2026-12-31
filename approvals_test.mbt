@@ -196,3 +196,18 @@ test "mutating a source finding cannot rewrite a prior approval" {
   binding["value"] = 8
   assert_eq(approval.to_json().stringify(), original)
 }
+
+///|
+test "a reason made only of Unicode spaces is blank" {
+  for reason in ["\u{3000}", "\u{a0}\u{2003}", " \u{3000}\t"] {
+    let doc = "{\"approvals\":[{\"reason\":" +
+      Json::string(reason).stringify() +
+      ",\"finding\":{\"case_id\":\"a\",\"argv\":[],\"kind\":\"route_changed\",\"field\":null,\"before\":[],\"after\":[\"b\"]}}]}"
+    try @argv_drift.approvals_from_json(doc) catch {
+      @argv_drift.AuditError::Invalid(at~, ..) =>
+        assert_eq(at, "$/approvals/0/reason")
+    } noraise {
+      _ => fail("blank reason accepted")
+    }
+  }
+}
