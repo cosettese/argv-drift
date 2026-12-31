@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.4
+
+- Classify an explicit value that moves to another field as a possible
+  rebinding. Swapped options or operands now block the `critical` gate
+  and critical case policies. Other thresholds already blocked them.
+- Reject approval reasons that contain only Unicode whitespace, such as
+  full-width or no-break spaces.
+- Give each coverage goal an independent route, so editing one goal of a
+  report no longer changes the others.
+
 ## 0.1.3
 
 - Align the packaged README and registry probe with the module version.

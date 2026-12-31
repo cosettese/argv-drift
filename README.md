@@ -1,7 +1,7 @@
 # argv-drift
 
 [![Verify](https://github.com/cosettese/argv-drift/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/cosettese/argv-drift/actions/workflows/ci.yml)
-[![Mooncakes 0.1.3](https://img.shields.io/badge/Mooncakes-0.1.3-166534)](https://mooncakes.io/docs/cosettese/argv-drift@0.1.3)
+[![Mooncakes 0.1.4](https://img.shields.io/badge/Mooncakes-0.1.4-166534)](https://mooncakes.io/docs/cosettese/argv-drift@0.1.4)
 [中文快速上手](#中文快速上手)
 
 
@@ -21,7 +21,7 @@ In an existing MoonBit module, install the library and import it in the
 package that performs the comparison.
 
 ```sh
-moon add cosettese/argv-drift@0.1.3
+moon add cosettese/argv-drift@0.1.4
 ```
 
 ```moonbit
@@ -55,7 +55,7 @@ argv-drift 帮助 CLI 维护者在发布前检查脚本是否还能按原意运�
 脚本的行为却已改变。
 
 使用 `moon version --all` 确认编译器至少为 `1.0.0-rc3`。在现有 MoonBit
-模块中执行 `moon add cosettese/argv-drift@0.1.3` 可安装库。要运行仓库演示，
+模块中执行 `moon add cosettese/argv-drift@0.1.4` 可安装库。要运行仓库演示，
 可在空目录执行以下命令。
 
 ```sh
@@ -90,7 +90,7 @@ moon run --target wasm cmd/argv-drift -- --help
 
 To use the library in a second module, place the two checkouts side by side
 and create a parent `moon.work` containing
-`members = ["argv-drift", "my-cli"]`. Add `"cosettese/argv-drift@0.1.3"`
+`members = ["argv-drift", "my-cli"]`. Add `"cosettese/argv-drift@0.1.4"`
 to the consumer's `moon.mod` imports. The workspace supplies that version
 from source. See [the consumer module](integration/consumer/moon.mod)
 and [package imports](integration/consumer/moon.pkg) for a test-only setup.
@@ -182,7 +182,7 @@ moon run --deny-warn scripts/verify-registry.mbtx
 ```
 
 This requires registry access and Node.js. The script installs
-`cosettese/argv-drift@0.1.3`, checks its version and registry origin with
+`cosettese/argv-drift@0.1.4`, checks its version and registry origin with
 `moon tree --json`, then tests snapshot round trips, route changes,
 approval isolation and independent draft entries on Wasm, Wasm-GC and
 JavaScript. Push and pull request builds use `--latest` to test the current
