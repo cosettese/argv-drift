@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3
+
+- Align the packaged README and registry probe with the module version.
+  Check the extracted archive before publishing and verify the exact
+  registry version from a fresh consumer after publication.
+
 ## 0.1.2
 
 - Give each contextual approval draft entry an independent copy of the

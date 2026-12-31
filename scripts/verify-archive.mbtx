@@ -66,7 +66,7 @@ fn verify_members(listing : String) -> Unit raise {
       "cmd/argv-drift/pkg.generated.mbti", "examples/migrations/cases.json", "examples/migrations/span-rules.json",
       "examples/migrations/expiring-approvals.json", "scripts/verify-demo.mbtx",
       "examples/migrations/policy.json", "examples/migrations/coverage.json", "examples/migrations/reduce.json",
-      "scripts/verify-batchcontour.mbtx",
+      "scripts/verify-batchcontour.mbtx", "scripts/verify-registry.mbtx",
     ] {
     guard paths.contains(path) else { fail("missing archive entry " + path) }
   }
@@ -106,6 +106,15 @@ async fn main {
     } else {
       checked("unzip", ["-q", archive, "-d", library])
     },
+  )
+  println(
+    checked(
+      "moon",
+      [
+        "run", "--deny-warn", "scripts/verify-registry.mbtx", "--", "--check-package",
+      ],
+      cwd=library,
+    ),
   )
   ignore(
     checked(

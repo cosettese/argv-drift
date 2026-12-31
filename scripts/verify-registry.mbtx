@@ -2,12 +2,13 @@
 import {
   "moonbitlang/async@0.22.10/fs",
   "moonbitlang/async@0.22.10/shell",
+  "moonbitlang/core/env",
   "moonbitlang/core/json",
 }
 ----
 
 ///|
-let release = "0.1.2"
+let release = "0.1.3"
 
 ///|
 let probe =
@@ -77,13 +78,52 @@ async fn moon(dir : String, args : Array[String]) -> String {
 }
 
 ///|
+async fn check_package(spec : String) -> Unit {
+  let manifest = @fs.read_file("moon.mod")
+    .text()
+    .replace_all(old="\r\n", new="\n")
+  let readme = @fs.read_file("README.md")
+    .text()
+    .replace_all(old="\r\n", new="\n")
+  guard manifest.contains("\nversion = \"\{release}\"\n") else {
+    fail("moon.mod version does not match the registry probe for " + spec)
+  }
+  let command = "moon add " + spec
+  guard readme.contains("\n" + command + "\n") &&
+    readme.contains("`" + command + "`") &&
+    readme.contains(
+      "[![Mooncakes \{release}](https://img.shields.io/badge/Mooncakes-\{release}-166534)](https://mooncakes.io/docs/" +
+      spec +
+      ")",
+    ) &&
+    !readme.replace_all(old=spec, new="").contains("cosettese/argv-drift@") else {
+    fail(
+      "README.md must use " +
+      spec +
+      " in the badge and installation instructions",
+    )
+  }
+  println("Package metadata and README agree with the registry probe: " + spec)
+}
+
+///|
 async fn main {
+  let spec = "cosettese/argv-drift@" + release
+  let latest = match @env.args()[1:] {
+    [] => false
+    ["--latest"] => true
+    ["--check-package"] => {
+      check_package(spec)
+      return
+    }
+    _ => fail("expected no arguments, --check-package or --latest")
+  }
   let temp = @fs.tmpdir(prefix="argv-drift-registry-")
   defer @fs.rmdir(temp, recursive=true)
   let dir = @fs.realpath(temp)
-  let spec = "cosettese/argv-drift@" + release
   @fs.write_file(dir + "/moon.mod", "name = \"sample/registry_probe\"\n")
-  ignore(moon(dir, ["add", spec]))
+  let requested = if latest { "cosettese/argv-drift" } else { spec }
+  ignore(moon(dir, ["add", requested]))
   let tree = moon(dir, ["tree", "--json"])
   guard @json.parse(tree) is { "modules": Array(modules), .. } else {
     fail("cannot read dependency graph: " + tree)
@@ -98,8 +138,8 @@ async fn main {
         ..
       },
     ] &&
-    version == release else {
-    fail("expected one registry dependency " + spec + " in " + tree)
+    (latest || version == release) else {
+    fail("expected one registry dependency " + requested + " in " + tree)
   }
   @fs.write_file(
     dir + "/moon.pkg",
@@ -112,6 +152,12 @@ async fn main {
     guard log.contains("Total tests: 2, passed: 2, failed: 0.") else {
       fail("expected both registry tests to run on " + target + "\n" + log)
     }
-    println(spec + " from registry: " + target + " passed")
+    println(
+      "cosettese/argv-drift@" +
+      version +
+      " from registry: " +
+      target +
+      " passed",
+    )
   }
 }

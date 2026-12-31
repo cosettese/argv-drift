@@ -50,6 +50,9 @@ jobs:
       - run: moon run --deny-warn scripts/verify-release-gate.mbtx
         if: runner.os == 'Linux'
       - run: moon run --deny-warn scripts/verify-archive.mbtx all
-      - name: Install and exercise the public Mooncakes release
-        if: runner.os == 'Linux'
+      - name: Exercise the latest published release alongside the candidate archive
+        if: runner.os == 'Linux' && github.event_name != 'workflow_dispatch'
+        run: moon run --deny-warn scripts/verify-registry.mbtx -- --latest
+      - name: Verify the exact Mooncakes release after publication
+        if: runner.os == 'Linux' && github.event_name == 'workflow_dispatch'
         run: moon run --deny-warn scripts/verify-registry.mbtx
