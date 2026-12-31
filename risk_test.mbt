@@ -103,3 +103,65 @@ test "classify route, outcome, type and default transitions independently" {
     assert_eq(risk.items[0].reason, reason)
   }
 }
+
+///|
+test "values that move between explicit fields are critical" {
+  fn change(
+    before : Array[(String, @argv_drift.BindingValue)],
+    after : Array[(String, @argv_drift.BindingValue)],
+  ) -> Array[@argv_drift.RiskLevel] raise {
+    let input : @argv_drift.Case = {
+      id: "copy",
+      argv: ["copy"],
+      fields: before.map(item => item.0),
+    }
+    fn observe(
+      values : Array[(String, @argv_drift.BindingValue)],
+    ) -> @argv_drift.Snapshot raise {
+      @argv_drift.capture([input], (_, _) => {
+        Parsed(
+          route=["copy"],
+          bindings=values.map(item => {
+            name: item.0,
+            value: item.1,
+            source: Some(Argv),
+          }),
+        )
+      })
+    }
+    @argv_drift.assess_risk(
+      @argv_drift.compare(observe(before), observe(after)),
+    ).items.map(item => item.level)
+  }
+
+  assert_true(
+    change([("dst", Text(Some("b"))), ("src", Text(Some("a")))], [
+      ("dst", Text(Some("a"))),
+      ("src", Text(Some("b"))),
+    ]) ==
+    [Critical, Critical],
+  )
+  // A first operand pushed into a variadic field is also a reassignment.
+  assert_true(
+    change([("rest", Positionals(["b", "c"])), ("src", Positionals(["a"]))], [
+      ("rest", Positionals(["a", "c"])),
+      ("src", Positionals(["b"])),
+    ]) ==
+    [Critical, Critical],
+  )
+  // Independent edits and flags that merely share a Boolean stay high.
+  assert_true(
+    change([("a", Integer(Some(1))), ("b", Integer(Some(2)))], [
+      ("a", Integer(Some(3))),
+      ("b", Integer(Some(4))),
+    ]) ==
+    [High, High],
+  )
+  assert_true(
+    change([("a", Flag(true)), ("b", Flag(false))], [
+      ("a", Flag(false)),
+      ("b", Flag(true)),
+    ]) ==
+    [High, High],
+  )
+}

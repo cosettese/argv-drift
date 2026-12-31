@@ -136,7 +136,8 @@ Use `assess_risk(report, threshold=High)` in a library. The default `review`
 blocks every finding, including source-only and rejection-code changes.
 `high` blocks changes of outcome, type, default or value, plus critical
 changes. `critical` blocks route redirects and possible rebindings. A lost
-and a gained argv binding in one invocation suggest a reassignment. The
+and a gained argv binding in one invocation suggest a reassignment, as does
+an argv value that moves to another field, such as swapped operands. The
 snapshots cannot prove which token supplied each binding. All findings stay
 in the JSON with their reasons and blocking decisions. The example returns
 1 with two critical bindings and two high-risk changes. Invalid input exits 2.

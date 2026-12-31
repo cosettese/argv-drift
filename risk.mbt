@@ -78,8 +78,42 @@ fn is_explicit(value : Json) -> Bool {
 }
 
 ///|
+/// Text of the argv values in one side of a binding change. Flags carry no
+/// distinguishing text, so they never identify a moved value.
+fn explicit_tokens(value : Json) -> Array[String] {
+  guard is_explicit(value) else { return [] }
+  match value {
+    { "value": String(text), .. } => [text]
+    { "value": Number(_, ..) as number, .. } => [number.stringify()]
+    { "value": Array(items), .. } =>
+      items.filter_map(item => {
+        if item is String(text) {
+          Some(text)
+        } else {
+          None
+        }
+      })
+    _ => []
+  }
+}
+
+///|
+/// An explicit value left one field and appeared in another. This also finds
+/// swapped options and operands, where both fields keep the argv source.
+fn moved_between(left : Finding, right : Finding) -> Bool {
+  let kept = explicit_tokens(left.after)
+  let had = explicit_tokens(right.before)
+  let gained = explicit_tokens(right.after)
+  explicit_tokens(left.before)
+  .iter()
+  .any(token => {
+    !kept.contains(token) && gained.contains(token) && !had.contains(token)
+  })
+}
+
+///|
 /// A pair is evidence of a possible reassignment, not proof of token ownership.
-fn classify_change(change : Finding, paired : Bool) -> RiskReason {
+fn classify_change(change : Finding, paired : Bool, moved : Bool) -> RiskReason {
   match change.kind {
     RouteChanged => RouteRedirect
     RejectionChanged => RejectionCode
@@ -91,7 +125,8 @@ fn classify_change(change : Finding, paired : Bool) -> RiskReason {
         OutcomeTransition
       }
     BindingChanged => {
-      if paired && is_explicit(change.before) != is_explicit(change.after) {
+      if moved ||
+        (paired && is_explicit(change.before) != is_explicit(change.after)) {
         return PossibleRebinding
       }
       match (change.before, change.after) {
@@ -118,18 +153,20 @@ fn classify_change(change : Finding, paired : Bool) -> RiskReason {
 }
 
 ///|
-/// Classify every difference, correlating lost and gained argv bindings only
-/// within a single invocation. The threshold affects the verdict alone.
+/// Classify every difference, correlating lost, gained and moved argv bindings
+/// only within a single invocation. The threshold affects the verdict alone.
 pub fn assess_risk(
   report : Report,
   threshold~ : RiskLevel = Review,
 ) -> RiskReport {
   let lost : Map[String, Unit] = Map([])
   let gained : Map[String, Unit] = Map([])
+  let bindings : Map[String, Array[Finding]] = Map([])
   for change in report.findings {
     if change.kind != BindingChanged {
       continue
     }
+    bindings.get_or_init(change.case_id, () => []).push(change)
     match (is_explicit(change.before), is_explicit(change.after)) {
       (true, false) => lost[change.case_id] = ()
       (false, true) => gained[change.case_id] = ()
@@ -139,7 +176,14 @@ pub fn assess_risk(
   let items = report.findings.map(change => {
     let paired = lost.contains(change.case_id) &&
       gained.contains(change.case_id)
-    let reason = classify_change(change, paired)
+    let moved = change.kind == BindingChanged &&
+      bindings[change.case_id]
+      .iter()
+      .any(other => {
+        other.field != change.field &&
+        (moved_between(change, other) || moved_between(other, change))
+      })
+    let reason = classify_change(change, paired, moved)
     { finding: change, level: reason.level(), reason, }
   })
   { checked_cases: report.checked_cases, threshold, items, }
