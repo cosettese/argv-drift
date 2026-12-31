@@ -106,3 +106,16 @@ test "strict coverage targets support root and unvisited routes" {
     }
   }
 }
+
+///|
+test "editing the route of one goal leaves the other goals intact" {
+  let snapshot = @argv_drift.capture([{ id: "a", argv: [], fields: [], }], (
+    _,
+    _,
+  ) => Parsed(route=["r"], bindings=[]))
+  let report = @argv_drift.analyze_coverage(snapshot, [
+    { route: ["r"], fields: ["x"], defaults: [], together: [], },
+  ])
+  report.goals[0].route.clear()
+  assert_eq(report.goals[1].route, ["r"])
+}

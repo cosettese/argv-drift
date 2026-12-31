@@ -84,17 +84,27 @@ fn coverage_goals(
   let fields = sorted_names(target.fields, path + "/fields")
   let names : Map[String, Unit] = Map([])
   let goals : Array[CoverageGoal] = [
-    { route, kind: Command, fields: [], witnesses: [], },
+    { route: route.copy(), kind: Command, fields: [], witnesses: [], },
   ]
   for field in fields {
     names[field] = ()
-    goals.push({ route, kind: ExplicitField, fields: [field], witnesses: [], })
+    goals.push({
+      route: route.copy(),
+      kind: ExplicitField,
+      fields: [field],
+      witnesses: [],
+    })
   }
   for field in sorted_names(target.defaults, path + "/defaults") {
     guard names.contains(field) else {
       raise invalid(path + "/defaults", "unknown field " + field)
     }
-    goals.push({ route, kind: DefaultUsed, fields: [field], witnesses: [], })
+    goals.push({
+      route: route.copy(),
+      kind: DefaultUsed,
+      fields: [field],
+      witnesses: [],
+    })
   }
   let groups : Map[String, Array[String]] = Map([])
   for index, combination in target.together {
@@ -117,7 +127,12 @@ fn coverage_goals(
   let keys = groups.keys().to_array()
   keys.sort()
   for key in keys {
-    goals.push({ route, kind: Combination, fields: groups[key], witnesses: [], })
+    goals.push({
+      route: route.copy(),
+      kind: Combination,
+      fields: groups[key],
+      witnesses: [],
+    })
   }
   goals
 }
